@@ -100,6 +100,7 @@ class EmergencyContact:
     when: str = ""
     urgency: Urgency = Urgency.STANDARD
     scheme: str = "tel"
+    replaces_service: str = ""
 
 
 @dataclass(frozen=True)
@@ -179,6 +180,7 @@ class BuildConfig:
     static_dir: Path
     valid_map_categories: frozenset[str] = frozenset()
     map_base_href: str = "/maps/"
+    card_numbers: tuple[tuple[str, tuple[EmergencyContact, ...]], ...] = ()
 
 
 @dataclass(frozen=True)

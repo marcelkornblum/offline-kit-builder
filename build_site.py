@@ -13,6 +13,7 @@ if str(PACKAGE_ROOT) not in sys.path:
 from offline_kit_builder.builder import (
     build_site,
     load_site_yaml,
+    parse_card_numbers,
     parse_drawer_groups,
     parse_header_numbers,
     parse_valid_map_categories,
@@ -96,6 +97,7 @@ def main(argv: list[str] | None = None) -> int:
             raw_items=site_yaml.get("valid_map_categories")
         ),
         map_base_href=str(site_yaml.get("map_base_href") or "/maps/").strip(),
+        card_numbers=parse_card_numbers(raw_items=site_yaml.get("card_numbers")),
     )
     result = build_site(config=config)
     print(

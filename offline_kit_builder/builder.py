@@ -92,6 +92,7 @@ def parse_emergency_contact(raw_entry: object, source_name: str = "") -> Emergen
             )
         raw_scheme = str(raw_entry.get("scheme") or "").strip().lower()
         scheme = raw_scheme or ("sms" if dial_digits in _SMS_SHORT_CODES else "tel")
+        replaces_service = str(raw_entry.get("replaces_service") or "").strip()
         return EmergencyContact(
             dial=dial_digits,
             display=raw_number,
@@ -99,6 +100,7 @@ def parse_emergency_contact(raw_entry: object, source_name: str = "") -> Emergen
             when=when,
             urgency=_classify_dial_urgency(dial_digits=dial_digits),
             scheme=scheme,
+            replaces_service=replaces_service,
         )
 
     entry_text = str(raw_entry).strip()
@@ -312,6 +314,52 @@ def parse_header_numbers(raw_items: object, field_name: str) -> tuple[HeaderNumb
             )
         )
     return tuple(numbers)
+
+
+def parse_card_numbers(
+    raw_items: object,
+) -> tuple[tuple[str, tuple[EmergencyContact, ...]], ...]:
+    """Parse per-card build-time emergency number overrides/additions from site YAML."""
+    if raw_items is None:
+        return ()
+    if not isinstance(raw_items, dict):
+        raise SiteConfigError("card_numbers must be a mapping of card slug to contact list.")
+    result: list[tuple[str, tuple[EmergencyContact, ...]]] = []
+    for raw_slug, raw_entries in raw_items.items():
+        slug = str(raw_slug).strip()
+        if not slug:
+            raise SiteConfigError("card_numbers keys must be non-empty card slugs.")
+        _, contacts = _parse_emergency_numbers(
+            raw_value=raw_entries,
+            source_name=f"card_numbers.{slug}",
+        )
+        if contacts:
+            result.append((slug, contacts))
+    return tuple(result)
+
+
+def _merge_card_contacts(
+    base_contacts: tuple[EmergencyContact, ...],
+    extra_contacts: tuple[EmergencyContact, ...],
+) -> tuple[tuple[str, ...], tuple[EmergencyContact, ...]]:
+    """Merge build-time site.yaml contacts into a card, replacing matching placeholders."""
+    merged = list(base_contacts)
+    for extra in extra_contacts:
+        replaced = False
+        if extra.replaces_service:
+            target_lower = extra.replaces_service.lower()
+            for idx, existing in enumerate(merged):
+                if existing.service.lower() == target_lower:
+                    merged[idx] = extra
+                    replaced = True
+                    break
+        if not replaced:
+            merged.append(extra)
+    search_strings = tuple(
+        " — ".join(p for p in (c.display, c.service, c.when) if p)
+        for c in merged
+    )
+    return search_strings, tuple(merged)
 
 
 def parse_valid_map_categories(raw_items: object) -> frozenset[str]:
@@ -783,6 +831,7 @@ def build_site(config: BuildConfig) -> BuildResult:
     )
 
     renderer = _create_markdown_renderer()
+    card_numbers_by_slug = dict(config.card_numbers)
     documents: list[RenderedDocument] = []
 
     for path in markdown_files:
@@ -794,6 +843,26 @@ def build_site(config: BuildConfig) -> BuildResult:
             mode=config.mode,
             valid_map_categories=config.valid_map_categories,
         )
+        slug = slug_by_path[path]
+        if slug in card_numbers_by_slug:
+            merged_strings, merged_contacts = _merge_card_contacts(
+                base_contacts=metadata.emergency_contacts,
+                extra_contacts=card_numbers_by_slug[slug],
+            )
+            metadata = DocumentMetadata(
+                title=metadata.title,
+                category=metadata.category,
+                urgency=metadata.urgency,
+                priority=metadata.priority,
+                source_name=metadata.source_name,
+                source_url=metadata.source_url,
+                last_verified=metadata.last_verified,
+                emergency_numbers=merged_strings,
+                emergency_contacts=merged_contacts,
+                summary=metadata.summary,
+                keywords=metadata.keywords,
+                map_categories=metadata.map_categories,
+            )
         preprocessed = preprocess_obsidian_markdown(
             markdown_text=body_markdown,
             page_lookup=page_lookup,

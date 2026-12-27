@@ -429,3 +429,54 @@ def test_build_site_renders_hidden_probe_url_on_drawer_group(
     build_site(config=config)
     portal_html = (config.output_dir / "index.html").read_text(encoding="utf-8")
     assert 'data-probe-url="https://house.kornblums.org/ping" hidden' in portal_html
+
+
+def test_build_site_merges_and_replaces_card_numbers_from_site_config(
+    tmp_path: Path,
+    build_config_factory: Callable[..., BuildConfig],
+) -> None:
+    from dataclasses import replace
+    from offline_kit_builder.builder import parse_card_numbers
+
+    cards_dir = tmp_path / "cards"
+    cards_dir.mkdir()
+    (cards_dir / "water-purification.md").write_text(
+        """---
+title: "Safe Drinking Water"
+category: "Water"
+urgency: "high"
+source_name: "GOV.UK"
+source_url: "https://gov.uk/"
+last_verified: "2026-12-27"
+emergency_numbers:
+  - number: "111"
+    service: "NHS 111"
+  - service: "Regional water supplier"
+    when: "Check your water bill"
+---
+
+Boil water for 1 minute.
+""",
+        encoding="utf-8",
+    )
+    base_config = build_config_factory(source_dir=cards_dir, mode=SiteMode.CARDS)
+    config = replace(
+        base_config,
+        card_numbers=parse_card_numbers(
+            raw_items={
+                "water-purification": [
+                    {
+                        "number": "0800 555 0100",
+                        "service": "Example Water Co",
+                        "when": "24/7 leaks",
+                        "replaces_service": "Regional water supplier",
+                    }
+                ]
+            }
+        ),
+    )
+    build_site(config=config)
+    card_html = (config.output_dir / "cards" / "water-purification.html").read_text(encoding="utf-8")
+    assert 'href="tel:08005550100"' in card_html
+    assert "Example Water Co" in card_html
+    assert "Regional water supplier" not in card_html
