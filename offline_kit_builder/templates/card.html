@@ -3,12 +3,11 @@
 {% block page_title %}{{ document.metadata.title }} — {{ site_title }}{% endblock %}
 
 {% block sticky_bar %}
-<div class="context-bar" data-context-bar hidden>
+<div class="context-bar" data-context-bar data-article-title="{{ document.metadata.title }}" hidden>
   <div class="shell">
     <button class="context-bar-button" type="button" data-scroll-top>
-      <span class="context-bar-title">{{ document.metadata.title }}</span>
-      <span class="context-bar-sep" aria-hidden="true">&rsaquo;</span>
-      <span class="context-bar-section" data-context-section></span>
+      <span class="context-bar-parent" data-context-parent hidden></span>
+      <span class="context-bar-current" data-context-current>{{ document.metadata.title }}</span>
     </button>
   </div>
 </div>

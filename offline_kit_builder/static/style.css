@@ -372,13 +372,15 @@
   }
 
   .context-bar {
-    position: sticky;
+    position: fixed;
     top: 0;
+    left: 0;
+    right: 0;
     z-index: var(--z-context);
     background-color: var(--header-bg);
     color: #ffffff;
     border-bottom: 2px solid var(--header-border);
-    box-shadow: 0 2px 8px rgb(11 18 32 / 0.18);
+    box-shadow: 0 3px 10px rgb(11 18 32 / 0.24);
 
     &[hidden] {
       display: none;
@@ -386,15 +388,15 @@
 
     & .context-bar-button {
       display: flex;
-      align-items: center;
-      gap: 0.45rem;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 0.08rem;
       width: 100%;
-      min-height: 2.65rem;
       padding: 0.45rem 0;
       border: 0;
       background: transparent;
       color: #ffffff;
-      font-size: 0.92rem;
       text-align: left;
       cursor: pointer;
 
@@ -404,20 +406,29 @@
       }
     }
 
-    & .context-bar-title {
-      font-weight: 800;
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
-
-    & .context-bar-sep {
-      color: #93c5fd;
-      font-weight: 800;
-    }
-
-    & .context-bar-section {
+    & .context-bar-parent {
+      display: block;
+      max-width: 100%;
+      font-size: 0.76rem;
       font-weight: 600;
-      color: #dbeafe;
+      line-height: 1.2;
+      color: #bfdbfe;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+
+      &[hidden] {
+        display: none;
+      }
+    }
+
+    & .context-bar-current {
+      display: block;
+      max-width: 100%;
+      font-size: 0.96rem;
+      font-weight: 800;
+      line-height: 1.25;
+      color: #ffffff;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -962,7 +973,7 @@
       font-weight: 800;
       border-bottom: 1.5px solid var(--border-subtle);
       padding-bottom: 0.25rem;
-      scroll-margin-top: 3.5rem;
+      scroll-margin-top: 4.5rem;
     }
 
     & h3 {
@@ -970,6 +981,7 @@
       margin-bottom: 0.4rem;
       font-size: 1.15rem;
       font-weight: 700;
+      scroll-margin-top: 4.5rem;
     }
 
     & ul,

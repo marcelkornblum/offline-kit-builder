@@ -79,12 +79,14 @@
   });
 
   const contextBar = document.querySelector("[data-context-bar]");
-  const contextSection = document.querySelector("[data-context-section]");
+  const contextParent = document.querySelector("[data-context-parent]");
+  const contextCurrent = document.querySelector("[data-context-current]");
   const articleHeader = document.querySelector("[data-article-header]");
   const articleBody = document.querySelector("[data-article-body]");
 
-  if (contextBar && contextSection && articleHeader && articleBody) {
-    const headings = Array.from(articleBody.querySelectorAll("h2"));
+  if (contextBar && contextParent && contextCurrent && articleHeader && articleBody) {
+    const articleTitle = (contextBar.dataset.articleTitle || "").trim();
+    const headings = Array.from(articleBody.querySelectorAll("h2, h3"));
     const scrollTopBtn = contextBar.querySelector("[data-scroll-top]");
     if (scrollTopBtn) {
       scrollTopBtn.addEventListener("click", () => {
@@ -96,22 +98,45 @@
       const headerBottom = articleHeader.getBoundingClientRect().bottom;
       const showBar = headerBottom < 0;
       contextBar.hidden = !showBar;
-      if (!showBar || headings.length === 0) {
+      if (!showBar) {
         return;
       }
 
-      let currentHeading = headings[0].textContent.trim();
+      const threshold = contextBar.offsetHeight + 16;
+      let currentH2 = "";
+      let currentH3 = "";
+
       for (const heading of headings) {
-        if (heading.getBoundingClientRect().top <= 72) {
-          currentHeading = heading.textContent.trim();
+        if (heading.getBoundingClientRect().top <= threshold) {
+          const text = heading.textContent.trim();
+          if (heading.tagName === "H2") {
+            currentH2 = text;
+            currentH3 = "";
+          } else {
+            currentH3 = text;
+          }
         } else {
           break;
         }
       }
-      contextSection.textContent = currentHeading;
+
+      if (currentH3) {
+        contextParent.textContent = currentH2 || articleTitle;
+        contextParent.hidden = !contextParent.textContent;
+        contextCurrent.textContent = currentH3;
+      } else if (currentH2) {
+        contextParent.textContent = articleTitle;
+        contextParent.hidden = !articleTitle;
+        contextCurrent.textContent = currentH2;
+      } else {
+        contextParent.textContent = "";
+        contextParent.hidden = true;
+        contextCurrent.textContent = articleTitle;
+      }
     };
 
     window.addEventListener("scroll", updateContextHeading, { passive: true });
+    window.addEventListener("resize", updateContextHeading, { passive: true });
     updateContextHeading();
   }
 })();
