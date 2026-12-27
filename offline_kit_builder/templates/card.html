@@ -4,15 +4,11 @@
 
 {% block content %}
 <nav class="breadcrumb" aria-label="Breadcrumb">
-  <a class="back-link" href="{{ home_href }}">&larr; All {{ "Action Cards" if mode == "cards" else "Runbook Notes" }}</a>
+  <a class="back-link" href="{{ home_href }}">&larr; All {{ "Topics" if mode == "cards" else "Runbook Notes" }}</a>
 </nav>
 
 <article class="document-article" data-urgency="{{ document.metadata.urgency.value }}">
   <header class="document-header">
-    <div class="card-meta">
-      <span class="urgency-badge" data-urgency="{{ document.metadata.urgency.value }}">{{ document.metadata.urgency.label }}</span>
-      <span class="category-label">{{ document.metadata.category }}</span>
-    </div>
     <h1>{{ document.metadata.title }}</h1>
     {% if document.metadata.summary %}
     <p class="document-summary">{{ document.metadata.summary }}</p>
@@ -43,7 +39,7 @@
   <footer class="document-provenance">
     <dl class="provenance-list">
       {% if document.metadata.source_name %}
-      <dt>Canonical source</dt>
+      <dt>Source</dt>
       <dd>
         {% if document.metadata.source_url %}
         <a href="{{ document.metadata.source_url }}">{{ document.metadata.source_name }}</a>
@@ -53,7 +49,7 @@
       </dd>
       {% endif %}
       {% if document.metadata.last_verified %}
-      <dt>Last verified</dt>
+      <dt>Last checked</dt>
       <dd>{{ document.metadata.last_verified }}</dd>
       {% endif %}
     </dl>

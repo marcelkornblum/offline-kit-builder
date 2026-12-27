@@ -352,40 +352,6 @@
     }
   }
 
-  .card-meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-xs);
-    font-size: 0.8rem;
-  }
-
-  .urgency-badge {
-    display: inline-block;
-    padding: 0.15rem 0.55rem;
-    border-radius: 999px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
-    background-color: var(--standard-bg);
-    color: var(--standard-ink);
-
-    &[data-urgency="critical"] {
-      background-color: var(--critical-bg);
-      color: var(--critical-ink);
-    }
-
-    &[data-urgency="high"] {
-      background-color: var(--high-bg);
-      color: var(--high-ink);
-    }
-  }
-
-  .category-label {
-    color: var(--ink-muted);
-    font-weight: 600;
-  }
-
   .card-title {
     margin: 0;
     font-size: 1.15rem;
@@ -412,12 +378,6 @@
     border-radius: var(--radius-sm);
     background-color: var(--surface-subtle);
     color: var(--ink);
-  }
-
-  .card-source {
-    margin: 0;
-    font-size: 0.78rem;
-    color: var(--ink-muted);
   }
 
   .empty-state {
