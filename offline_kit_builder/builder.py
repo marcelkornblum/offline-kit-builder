@@ -58,46 +58,109 @@ def _classify_dial_urgency(dial_digits: str) -> Urgency:
     return Urgency.STANDARD
 
 
-_PAREN_SUFFIX_PATTERN = re.compile(r"\s*\([^)]*\)\s*$")
+_PAREN_SUFFIX_PATTERN = re.compile(r"\s*\(([^)]*)\)\s*$")
 
 
-def _build_short_label(description: str) -> str:
-    """Strip trailing parenthetical detail for compact listing-page pills."""
-    return _PAREN_SUFFIX_PATTERN.sub("", description).strip()
+def _split_service_and_when(text: str) -> tuple[str, str]:
+    """Split a trailing parenthetical condition off a service title."""
+    match = _PAREN_SUFFIX_PATTERN.search(text)
+    if match is None:
+        return text.strip(), ""
+    service = text[: match.start()].strip()
+    when = match.group(1).strip()
+    return service, when
 
 
-def parse_emergency_contact(raw_entry: str) -> EmergencyContact:
-    """Extract a dialable phone number and description from a frontmatter entry."""
-    if "—" in raw_entry:
-        left, description = raw_entry.split("—", 1)
-    elif " - " in raw_entry:
-        left, description = raw_entry.split(" - ", 1)
+def parse_emergency_contact(raw_entry: object, source_name: str = "") -> EmergencyContact:
+    """Extract a dialable phone number, service name, and when-to-call guidance."""
+    if isinstance(raw_entry, dict):
+        raw_number = str(raw_entry.get("number") or "").strip()
+        service = str(raw_entry.get("service") or "").strip()
+        when = str(raw_entry.get("when") or "").strip()
+        if not service:
+            raise FrontmatterError(
+                f"{source_name}: emergency_numbers mapping requires a non-empty 'service'."
+            )
+        dial_digits = re.sub(r"\D+", "", raw_number)
+        if not dial_digits:
+            return EmergencyContact(
+                dial="",
+                display=raw_number or service,
+                service=service,
+                when=when,
+            )
+        raw_scheme = str(raw_entry.get("scheme") or "").strip().lower()
+        scheme = raw_scheme or ("sms" if dial_digits in _SMS_SHORT_CODES else "tel")
+        return EmergencyContact(
+            dial=dial_digits,
+            display=raw_number,
+            service=service,
+            when=when,
+            urgency=_classify_dial_urgency(dial_digits=dial_digits),
+            scheme=scheme,
+        )
+
+    entry_text = str(raw_entry).strip()
+    if "—" in entry_text:
+        left, right = entry_text.split("—", 1)
+    elif " - " in entry_text:
+        left, right = entry_text.split(" - ", 1)
     else:
-        left, description = raw_entry, ""
+        left, right = entry_text, ""
 
     left = left.strip()
-    description = description.strip()
+    right = right.strip()
     match = _LEADING_PHONE_PATTERN.match(left)
     if match is None:
+        service, when = _split_service_and_when(text=right)
         return EmergencyContact(
             dial="",
             display=left,
-            description=description,
-            short_label=_build_short_label(description=description),
+            service=service or left,
+            when=when or (right if not service else ""),
         )
 
     number_text = match.group(1).strip()
     remainder = match.group(2).strip()
     dial_digits = re.sub(r"\D+", "", number_text)
-    full_description = f"{remainder} — {description}".strip(" —") if remainder else description
+    combined = f"{remainder} — {right}".strip(" —") if remainder else right
+    service, when = _split_service_and_when(text=combined)
     return EmergencyContact(
         dial=dial_digits,
         display=number_text,
-        description=full_description,
-        short_label=_build_short_label(description=full_description),
+        service=service,
+        when=when,
         urgency=_classify_dial_urgency(dial_digits=dial_digits),
         scheme="sms" if dial_digits in _SMS_SHORT_CODES else "tel",
     )
+
+
+def _parse_emergency_numbers(
+    raw_value: object,
+    source_name: str,
+) -> tuple[tuple[str, ...], tuple[EmergencyContact, ...]]:
+    """Parse structured or string emergency_numbers into search text and contacts."""
+    if raw_value is None:
+        return (), ()
+    if isinstance(raw_value, str):
+        items: list[object] = [raw_value] if raw_value.strip() else []
+    elif isinstance(raw_value, list):
+        items = raw_value
+    else:
+        raise FrontmatterError(
+            f"{source_name}: frontmatter field 'emergency_numbers' must be a list."
+        )
+
+    contacts: list[EmergencyContact] = []
+    search_strings: list[str] = []
+    for entry in items:
+        if isinstance(entry, str) and not entry.strip():
+            continue
+        contact = parse_emergency_contact(raw_entry=entry, source_name=source_name)
+        contacts.append(contact)
+        parts = [p for p in (contact.display, contact.service, contact.when) if p]
+        search_strings.append(" — ".join(parts))
+    return tuple(search_strings), tuple(contacts)
 
 
 def _replace_bold_phone_match(match: re.Match[str]) -> str:
@@ -393,12 +456,9 @@ def parse_document_metadata(
     source_url = str(frontmatter.get("source_url") or "").strip()
     raw_verified = frontmatter.get("last_verified")
     last_verified = _coerce_date_string(raw_value=raw_verified) if raw_verified is not None else ""
-    emergency_numbers = _coerce_string_tuple(
+    emergency_numbers, emergency_contacts = _parse_emergency_numbers(
         raw_value=frontmatter.get("emergency_numbers"),
-        field_name="emergency_numbers",
-    )
-    emergency_contacts = tuple(
-        parse_emergency_contact(raw_entry=entry) for entry in emergency_numbers
+        source_name=source_path.name,
     )
     summary = str(frontmatter.get("summary") or "").strip()
     keywords = _coerce_string_tuple(

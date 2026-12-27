@@ -96,8 +96,8 @@ class EmergencyContact:
 
     dial: str
     display: str
-    description: str
-    short_label: str = ""
+    service: str
+    when: str = ""
     urgency: Urgency = Urgency.STANDARD
     scheme: str = "tel"
 

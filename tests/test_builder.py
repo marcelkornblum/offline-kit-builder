@@ -200,6 +200,42 @@ Text SHOUT to **85258** if you cannot speak aloud.
     assert 'href="tel:852"' not in html_text
 
 
+def test_structured_emergency_numbers_render_service_and_when_separately(
+    tmp_path: Path,
+    build_config_factory: Callable[..., BuildConfig],
+) -> None:
+    source_dir = tmp_path / "structured-nums"
+    source_dir.mkdir()
+    (source_dir / "gas.md").write_text(
+        """---
+title: "Gas Leak"
+category: "Home"
+urgency: "critical"
+source_name: "GOV.UK"
+source_url: "https://www.gov.uk/"
+last_verified: "2026-12-27"
+emergency_numbers:
+  - number: "0800 111 999"
+    service: "Gas Emergency"
+    when: "Smell gas or suspected leak"
+---
+
+Leave the building immediately.
+""",
+        encoding="utf-8",
+    )
+    config = build_config_factory(source_dir=source_dir, mode=SiteMode.CARDS)
+    build_site(config=config)
+
+    portal_html = (config.output_dir / "index.html").read_text(encoding="utf-8")
+    assert '<span class="card-number-label">Gas Emergency</span>' in portal_html
+    assert "Smell gas or suspected leak" not in portal_html.split('class="card-numbers"')[1]
+
+    card_html = (config.output_dir / "cards" / "gas.html").read_text(encoding="utf-8")
+    assert '<strong class="emergency-button-service">Gas Emergency</strong>' in card_html
+    assert '<span class="emergency-button-when">Smell gas or suspected leak</span>' in card_html
+
+
 def test_parse_valid_map_categories_accepts_valid_slugs_and_rejects_malformed() -> None:
     assert parse_valid_map_categories(raw_items=None) == frozenset()
     assert parse_valid_map_categories(raw_items=["hospital", "fire_station"]) == frozenset(

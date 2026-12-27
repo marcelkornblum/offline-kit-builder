@@ -125,10 +125,21 @@
     <li>
       {% if contact.dial %}
       <a class="emergency-button" data-urgency="{{ contact.urgency.value }}" href="{{ contact.scheme }}:{{ contact.dial }}">
-        <strong class="emergency-button-number">{{ contact.display }}</strong>{% if contact.description %}<span class="emergency-button-desc">{{ contact.description }}</span>{% endif %}
+        <strong class="emergency-button-number">{{ contact.display }}</strong>
+        <span class="emergency-button-body">
+          <strong class="emergency-button-service">{{ contact.service }}</strong>
+          {% if contact.when %}
+          <span class="emergency-button-when">{{ contact.when }}</span>
+          {% endif %}
+        </span>
       </a>
       {% else %}
-      <span class="emergency-note">{{ contact.display }}{% if contact.description %} — {{ contact.description }}{% endif %}</span>
+      <span class="emergency-note">
+        <strong>{{ contact.service or contact.display }}</strong>
+        {% if contact.when %}
+        <span class="emergency-note-when">{{ contact.when }}</span>
+        {% endif %}
+      </span>
       {% endif %}
     </li>
     {% endfor %}

@@ -944,25 +944,54 @@
       flex-shrink: 0;
     }
 
-    & .emergency-button-desc {
-      font-weight: 600;
+    & .emergency-button-desc,
+    & .emergency-button-body {
       padding-left: 0.65rem;
       border-left: 1.5px solid rgb(255 255 255 / 0.45);
+      min-width: 0;
+    }
+
+    & .emergency-button-desc {
+      font-weight: 600;
+    }
+
+    & .emergency-button-body {
+      display: flex;
+      flex-direction: column;
+      gap: 0.1rem;
+    }
+
+    & .emergency-button-service {
+      font-weight: 800;
+      font-size: 0.96rem;
+      line-height: 1.25;
+    }
+
+    & .emergency-button-when {
+      font-weight: 500;
+      font-size: 0.85rem;
+      line-height: 1.3;
+      color: rgb(255 255 255 / 0.9);
     }
   }
 
   .emergency-note {
     display: flex;
-    align-items: center;
+    flex-direction: column;
+    gap: 0.1rem;
     width: 100%;
     min-height: 2.75rem;
-    padding: 0.5rem 0.9rem;
+    padding: 0.55rem 0.9rem;
     border-radius: var(--radius-sm);
     background-color: var(--surface-subtle);
     border: 1px solid var(--border-subtle);
-    font-weight: 600;
-    font-size: 0.95rem;
-    color: var(--ink-muted);
+    font-size: 0.94rem;
+    color: var(--ink);
+
+    & .emergency-note-when {
+      font-size: 0.85rem;
+      color: var(--ink-muted);
+    }
   }
 
   .jump-nav {

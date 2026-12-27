@@ -44,10 +44,10 @@
           {% for contact in doc.metadata.emergency_contacts %}
           {% if contact.dial %}
           <span class="card-number" data-urgency="{{ contact.urgency.value }}">
-            <strong class="card-number-dial">{{ contact.display }}</strong>{% if contact.short_label %}<span class="card-number-label">{{ contact.short_label }}</span>{% endif %}
+            <strong class="card-number-dial">{{ contact.display }}</strong>{% if contact.service %}<span class="card-number-label">{{ contact.service }}</span>{% endif %}
           </span>
           {% else %}
-          <span class="card-number-note">{{ contact.display }}</span>
+          <span class="card-number-note">{{ contact.service or contact.display }}</span>
           {% endif %}
           {% endfor %}
         </div>
