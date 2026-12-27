@@ -228,11 +228,20 @@ def parse_header_numbers(raw_items: object, field_name: str) -> tuple[HeaderNumb
             urgency = Urgency(raw_urgency)
         except ValueError as exc:
             raise SiteConfigError(f"Invalid urgency '{raw_urgency}' in {field_name}.") from exc
+        raw_label = str(item["label"]).strip()
+        if " — " in raw_label:
+            display_part, description_part = raw_label.split(" — ", 1)
+        elif " - " in raw_label:
+            display_part, description_part = raw_label.split(" - ", 1)
+        else:
+            display_part, description_part = raw_label, ""
         numbers.append(
             HeaderNumber(
-                label=str(item["label"]).strip(),
+                label=raw_label,
                 dial=re.sub(r"\D+", "", str(item["dial"])),
                 urgency=urgency,
+                display=display_part.strip(),
+                description=description_part.strip(),
             )
         )
     return tuple(numbers)

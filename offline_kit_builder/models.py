@@ -81,11 +81,13 @@ class NavTile:
 
 @dataclass(frozen=True)
 class HeaderNumber:
-    """Quick-dial phone pill rendered in the site header bar."""
+    """Quick-dial phone button rendered in the global navigation drawer."""
 
     label: str
     dial: str
     urgency: Urgency = Urgency.STANDARD
+    display: str = ""
+    description: str = ""
 
 
 @dataclass(frozen=True)

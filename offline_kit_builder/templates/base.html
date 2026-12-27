@@ -95,8 +95,8 @@
         <ul class="drawer-number-list">
           {% for item in drawer_numbers %}
           <li>
-            <a class="drawer-number" data-urgency="{{ item.urgency.value }}" href="tel:{{ item.dial }}">
-              {{ item.label }}
+            <a class="emergency-button" data-urgency="{{ item.urgency.value }}" href="tel:{{ item.dial }}">
+              <strong class="emergency-button-number">{{ item.display or item.label }}</strong>{% if item.description %}<span class="emergency-button-desc">{{ item.description }}</span>{% endif %}
             </a>
           </li>
           {% endfor %}

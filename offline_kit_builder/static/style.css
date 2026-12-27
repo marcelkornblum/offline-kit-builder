@@ -340,35 +340,6 @@
     & .drawer-number-list {
       gap: 0.45rem;
     }
-
-    & .drawer-number {
-      display: flex;
-      align-items: center;
-      width: 100%;
-      min-height: 2.85rem;
-      padding: 0.55rem 0.9rem;
-      border-radius: var(--radius-sm);
-      background-color: var(--standard-border);
-      color: #ffffff;
-      font-size: 0.96rem;
-      font-weight: 800;
-      text-decoration: none;
-
-      &[data-urgency="critical"] {
-        background-color: var(--critical-border);
-      }
-
-      &[data-urgency="high"] {
-        background-color: var(--high-border);
-      }
-
-      &:hover,
-      &:focus-visible {
-        filter: brightness(0.9);
-        outline: 3px solid var(--ink);
-        outline-offset: 2px;
-      }
-    }
   }
 
   .context-bar {
