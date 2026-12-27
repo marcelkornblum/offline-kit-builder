@@ -153,14 +153,17 @@
       contextParent.textContent = currentH2 || articleTitle;
       contextParent.hidden = !contextParent.textContent;
       contextCurrent.textContent = currentH3;
+      contextCurrent.dataset.level = "h3";
     } else if (currentH2) {
       contextParent.textContent = articleTitle;
       contextParent.hidden = !articleTitle;
       contextCurrent.textContent = currentH2;
+      contextCurrent.dataset.level = "h2";
     } else {
       contextParent.textContent = "";
       contextParent.hidden = true;
       contextCurrent.textContent = articleTitle;
+      contextCurrent.dataset.level = "h1";
     }
   };
 
@@ -191,4 +194,72 @@
     },
     { passive: true }
   );
+
+  const swUrl = document.body.dataset.swUrl;
+  if (swUrl && "serviceWorker" in navigator) {
+    navigator.serviceWorker.register(swUrl).catch(() => {});
+  }
+
+  const installWrap = document.querySelector("[data-install-wrap]");
+  const installTrigger = document.querySelector("[data-install-trigger]");
+  const installDismiss = document.querySelector("[data-install-dismiss]");
+  const installHint = document.querySelector("[data-install-hint]");
+
+  if (installWrap && installTrigger && installDismiss) {
+    const dismissKey = "offline-kit-install-dismissed";
+    const isStandalone =
+      window.matchMedia("(display-mode: standalone)").matches ||
+      window.navigator.standalone === true;
+    const isDismissed = (() => {
+      try {
+        return window.localStorage.getItem(dismissKey) === "1";
+      } catch {
+        return false;
+      }
+    })();
+
+    let deferredPrompt = null;
+
+    if (!isStandalone && !isDismissed) {
+      const isIos = /iphone|ipad|ipod/i.test(window.navigator.userAgent);
+      if (isIos) {
+        installWrap.hidden = false;
+      }
+
+      window.addEventListener("beforeinstallprompt", (event) => {
+        event.preventDefault();
+        deferredPrompt = event;
+        installWrap.hidden = false;
+      });
+
+      window.addEventListener("appinstalled", () => {
+        installWrap.hidden = true;
+        deferredPrompt = null;
+      });
+
+      installTrigger.addEventListener("click", async () => {
+        if (deferredPrompt) {
+          deferredPrompt.prompt();
+          const choice = await deferredPrompt.userChoice;
+          deferredPrompt = null;
+          if (choice && choice.outcome === "accepted") {
+            installWrap.hidden = true;
+          }
+          return;
+        }
+        if (installHint) {
+          installHint.hidden = !installHint.hidden;
+        }
+      });
+
+      installDismiss.addEventListener("click", () => {
+        installWrap.hidden = true;
+        try {
+          window.localStorage.setItem(dismissKey, "1");
+        } catch {
+          // Ignore storage quota / privacy mode errors.
+        }
+      });
+    }
+  }
 })();

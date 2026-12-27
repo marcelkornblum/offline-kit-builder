@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import date, datetime, timezone
 import hashlib
+import json
 from pathlib import Path
 import re
 import shutil
@@ -568,6 +569,104 @@ def _compute_static_version(static_dir: Path) -> str:
     return digest.hexdigest()[:10]
 
 
+def _write_pwa_files(
+    output_dir: Path,
+    site_title: str,
+    site_subtitle: str,
+    asset_version: str,
+    document_urls: list[str],
+    asset_urls: list[str],
+) -> None:
+    """Write standalone Web App Manifest and offline Service Worker."""
+    manifest = {
+        "name": site_title,
+        "short_name": site_title[:24],
+        "description": site_subtitle,
+        "start_url": "./index.html",
+        "scope": "./",
+        "display": "standalone",
+        "background_color": "#e5ebf2",
+        "theme_color": "#0b2545",
+        "icons": [
+            {
+                "src": "static/icon-192.png",
+                "sizes": "192x192",
+                "type": "image/png",
+                "purpose": "any maskable",
+            },
+            {
+                "src": "static/icon-512.png",
+                "sizes": "512x512",
+                "type": "image/png",
+                "purpose": "any maskable",
+            },
+        ],
+    }
+    (output_dir / "manifest.webmanifest").write_text(
+        json.dumps(manifest, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+    precache_urls = [
+        "./",
+        "./index.html",
+        f"./manifest.webmanifest?v={asset_version}",
+        f"./static/style.css?v={asset_version}",
+        f"./static/ui.js?v={asset_version}",
+        f"./static/portal.js?v={asset_version}",
+        "./static/icon-192.png",
+        "./static/icon-512.png",
+        *[f"./{url}" for url in document_urls],
+        *sorted(asset_urls),
+    ]
+    sw_source = f"""const CACHE_NAME = "offline-kit-{asset_version}";
+const PRECACHE_URLS = {json.dumps(precache_urls, indent=2)};
+
+self.addEventListener("install", (event) => {{
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS))
+  );
+  self.skipWaiting();
+}});
+
+self.addEventListener("activate", (event) => {{
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(
+        keys
+          .filter((key) => key.startsWith("offline-kit-") && key !== CACHE_NAME)
+          .map((key) => caches.delete(key))
+      )
+    )
+  );
+  self.clients.claim();
+}});
+
+self.addEventListener("fetch", (event) => {{
+  const request = event.request;
+  if (request.method !== "GET") {{
+    return;
+  }}
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin || url.pathname.startsWith("/maps/")) {{
+    return;
+  }}
+  event.respondWith(
+    fetch(request)
+      .then((response) => {{
+        if (response.ok) {{
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+        }}
+        return response;
+      }})
+      .catch(() => caches.match(request).then((hit) => hit || caches.match("./index.html")))
+  );
+}});
+"""
+    (output_dir / "sw.js").write_text(sw_source, encoding="utf-8")
+
+
 def build_site(config: BuildConfig) -> BuildResult:
     """Compile all Markdown files and assets in config.source_dir into config.output_dir."""
     if not config.source_dir.is_dir():
@@ -664,6 +763,7 @@ def build_site(config: BuildConfig) -> BuildResult:
             drawer_numbers=config.drawer_numbers,
             built_at=built_at,
             asset_prefix="../static",
+            root_prefix="../",
             asset_version=asset_version,
             home_href="../index.html",
         )
@@ -679,10 +779,23 @@ def build_site(config: BuildConfig) -> BuildResult:
         drawer_numbers=config.drawer_numbers,
         built_at=built_at,
         asset_prefix="static",
+        root_prefix="",
         asset_version=asset_version,
         home_href="index.html",
     )
     (config.output_dir / "index.html").write_text(portal_html, encoding="utf-8")
+
+    unique_asset_urls = [
+        href.replace("../", "./", 1) for href in sorted(set(asset_lookup.values()))
+    ]
+    _write_pwa_files(
+        output_dir=config.output_dir,
+        site_title=config.site_title,
+        site_subtitle=config.site_subtitle,
+        asset_version=asset_version,
+        document_urls=[doc.relative_url for doc in documents],
+        asset_urls=unique_asset_urls,
+    )
 
     unique_assets = len(set(asset_lookup.values()))
     return BuildResult(

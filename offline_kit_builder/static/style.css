@@ -357,10 +357,10 @@
     left: 0;
     right: 0;
     z-index: var(--z-context);
-    background-color: var(--header-bg);
-    color: #ffffff;
-    border-bottom: 2px solid var(--header-border);
-    box-shadow: 0 3px 10px rgb(11 18 32 / 0.24);
+    background-color: var(--surface);
+    color: var(--ink);
+    border-bottom: 1.5px solid var(--border-subtle);
+    box-shadow: 0 2px 8px rgb(11 18 32 / 0.12);
 
     &[hidden] {
       display: none;
@@ -373,15 +373,15 @@
       justify-content: center;
       gap: 0.08rem;
       width: 100%;
-      padding: 0.45rem 0;
+      padding: 0.5rem 0;
       border: 0;
       background: transparent;
-      color: #ffffff;
+      color: var(--ink);
       text-align: left;
       cursor: pointer;
 
       &:focus-visible {
-        outline: 3px solid #ffffff;
+        outline: 3px solid var(--accent);
         outline-offset: 2px;
       }
     }
@@ -389,10 +389,10 @@
     & .context-bar-parent {
       display: block;
       max-width: 100%;
-      font-size: 0.76rem;
+      font-size: 0.8rem;
       font-weight: 600;
       line-height: 1.2;
-      color: #bfdbfe;
+      color: var(--ink-muted);
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -405,13 +405,18 @@
     & .context-bar-current {
       display: block;
       max-width: 100%;
-      font-size: 0.96rem;
+      font-size: 1.38rem;
       font-weight: 800;
       line-height: 1.25;
-      color: #ffffff;
+      color: var(--ink);
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+
+      &[data-level="h3"] {
+        font-size: 1.15rem;
+        font-weight: 700;
+      }
     }
   }
 
@@ -619,6 +624,88 @@
       font-size: 0.92rem;
       font-weight: 600;
       color: var(--ink-muted);
+    }
+  }
+
+  .install-pill-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.4rem;
+    margin-top: 0.75rem;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  .install-pill {
+    display: inline-flex;
+    align-items: stretch;
+    border-radius: 999px;
+    overflow: hidden;
+    background-color: var(--header-bg);
+    border: 1.5px solid var(--header-divider);
+    box-shadow: 0 2px 6px rgb(11 18 32 / 0.14);
+  }
+
+  .install-pill-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 2.3rem;
+    padding: 0.3rem 0.9rem;
+    border: 0;
+    background: transparent;
+    color: #ffffff;
+    font-size: 0.9rem;
+    font-weight: 700;
+    cursor: pointer;
+
+    & .ui-icon {
+      width: 1rem;
+      height: 1rem;
+    }
+
+    &:hover,
+    &:focus-visible {
+      background-color: var(--header-surface);
+      outline: 3px solid #ffffff;
+      outline-offset: -3px;
+    }
+  }
+
+  .install-pill-dismiss {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.25rem;
+    min-height: 2.3rem;
+    padding: 0 0.55rem;
+    border: 0;
+    border-left: 1px solid rgb(255 255 255 / 0.22);
+    background: transparent;
+    color: #ffffff;
+    font-size: 1.15rem;
+    line-height: 1;
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+      background-color: var(--header-surface);
+      outline: 3px solid #ffffff;
+      outline-offset: -3px;
+    }
+  }
+
+  .install-hint {
+    margin: 0;
+    font-size: 0.88rem;
+    color: var(--ink-muted);
+    text-align: center;
+
+    &[hidden] {
+      display: none;
     }
   }
 

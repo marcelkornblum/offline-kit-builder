@@ -19,6 +19,20 @@
     <button class="search-clear" type="button" data-filter-clear hidden>Clear</button>
   </div>
   <p class="search-status" data-filter-status aria-live="polite" hidden></p>
+  <div class="install-pill-wrap" data-install-wrap hidden>
+    <div class="install-pill">
+      <button class="install-pill-btn" type="button" data-install-trigger>
+        <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>Install for offline use</span>
+      </button>
+      <button class="install-pill-dismiss" type="button" aria-label="Dismiss install prompt" data-install-dismiss>&times;</button>
+    </div>
+    <p class="install-hint" data-install-hint hidden>
+      Tap your browser's Share button, then <strong>Add to Home Screen</strong>.
+    </p>
+  </div>
 </section>
 
 <section class="card-section" aria-label="Emergency guides">

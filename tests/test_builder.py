@@ -62,6 +62,12 @@ def test_build_site_cards_mode_sorts_by_priority_and_renders_drawer_and_sheets(
     assert "portal.js" not in water_html
     assert "<table>" in water_html
 
+    manifest_text = (config.output_dir / "manifest.webmanifest").read_text(encoding="utf-8")
+    assert '"display": "standalone"' in manifest_text
+    sw_text = (config.output_dir / "sw.js").read_text(encoding="utf-8")
+    assert "./cards/bleeding.html" in sw_text
+    assert 'url.pathname.startsWith("/maps/")' in sw_text
+
 
 def test_build_site_cards_mode_rejects_missing_frontmatter_fields(
     tmp_path: Path,

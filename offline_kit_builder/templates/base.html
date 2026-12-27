@@ -3,10 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b2545">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="{{ site_title }}">
+  <link rel="manifest" href="{{ root_prefix }}manifest.webmanifest?v={{ asset_version }}">
+  <link rel="apple-touch-icon" href="{{ asset_prefix }}/icon-192.png">
   <title>{% block page_title %}{{ site_title }}{% endblock %}</title>
   <link rel="stylesheet" href="{{ asset_prefix }}/style.css?v={{ asset_version }}">
 </head>
-<body data-mode="{{ mode }}">
+<body data-mode="{{ mode }}" data-sw-url="{{ root_prefix }}sw.js">
   <header class="site-header" data-site-header>
     <div class="shell">
       <div class="header-row">
