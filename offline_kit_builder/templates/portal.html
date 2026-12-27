@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% block page_title %}{{ site_title }}{% endblock %}
+
+{% block content %}
+<section class="search-panel" aria-label="Filter action cards">
+  <div class="search-bar">
+    <input
+      id="card-filter-input"
+      class="search-input"
+      type="search"
+      aria-label="Search action cards"
+      placeholder="Search cards: power cut, water, bleeding, gas, choking, 105..."
+      autocomplete="off"
+      spellcheck="false"
+      data-filter-input
+    >
+    <button class="search-clear" type="button" data-filter-clear hidden>Clear</button>
+  </div>
+  <p class="search-status" data-filter-status aria-live="polite">
+    Showing {{ documents|length }} of {{ documents|length }} cards
+  </p>
+</section>
+
+<section class="card-section" aria-label="Action cards">
+  <div class="card-grid" data-card-grid>
+    {% for doc in documents %}
+    <article
+      class="card-item"
+      data-card
+      data-urgency="{{ doc.metadata.urgency.value }}"
+      data-category="{{ doc.metadata.category|lower }}"
+      data-search="{{ doc.search_blob }}"
+    >
+      <a class="card-link" href="{{ doc.relative_url }}">
+        <div class="card-meta">
+          <span class="urgency-badge" data-urgency="{{ doc.metadata.urgency.value }}">{{ doc.metadata.urgency.label }}</span>
+          <span class="category-label">{{ doc.metadata.category }}</span>
+        </div>
+        <h2 class="card-title">{{ doc.metadata.title }}</h2>
+        {% if doc.metadata.summary %}
+        <p class="card-summary">{{ doc.metadata.summary }}</p>
+        {% endif %}
+        {% if doc.metadata.emergency_numbers %}
+        <div class="card-numbers">
+          {% for number in doc.metadata.emergency_numbers %}
+          <span class="card-number">{{ number }}</span>
+          {% endfor %}
+        </div>
+        {% endif %}
+        {% if doc.metadata.source_name %}
+        <p class="card-source">Source: {{ doc.metadata.source_name }}</p>
+        {% endif %}
+      </a>
+    </article>
+    {% endfor %}
+  </div>
+  <p class="empty-state" data-empty-state hidden>
+    No cards match that filter. Clear the search box to view all cards.
+  </p>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ asset_prefix }}/portal.js" defer></script>
+{% endblock %}

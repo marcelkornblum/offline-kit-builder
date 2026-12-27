@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block page_title %}{{ site_title }}{% endblock %}</title>
+  <link rel="stylesheet" href="{{ asset_prefix }}/style.css">
+</head>
+<body data-mode="{{ mode }}">
+  <header class="site-header">
+    <div class="shell">
+      <div class="header-row">
+        <a class="brand" href="{{ home_href }}">
+          <span class="brand-title">{{ site_title }}</span>
+        </a>
+        {% if nav_tiles %}
+        <nav class="header-nav" aria-label="Offline services">
+          {% for tile in nav_tiles %}
+          <a class="header-nav-link" data-variant="{{ tile.variant }}" href="{{ tile.href }}" title="{{ tile.description }}">
+            {{ tile.title }}
+          </a>
+          {% endfor %}
+        </nav>
+        {% endif %}
+      </div>
+
+      {% if primary_numbers or extra_numbers %}
+      <div class="numbers-bar" aria-label="Emergency numbers">
+        {% if primary_numbers %}
+        <div class="numbers-primary">
+          {% for item in primary_numbers %}
+          <a class="number-pill" data-urgency="{{ item.urgency.value }}" href="tel:{{ item.dial }}">{{ item.label }}</a>
+          {% endfor %}
+        </div>
+        {% endif %}
+        {% if extra_numbers %}
+        <details class="numbers-accordion">
+          <summary class="numbers-toggle">More numbers</summary>
+          <div class="numbers-expanded">
+            {% for item in extra_numbers %}
+            <a class="number-pill" data-urgency="{{ item.urgency.value }}" href="tel:{{ item.dial }}">{{ item.label }}</a>
+            {% endfor %}
+          </div>
+        </details>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+  </header>
+
+  <main class="shell">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="shell">
+      <p>Local offline resource — zero internet or login required. Built {{ built_at }}.</p>
+    </div>
+  </footer>
+
+  {% block scripts %}{% endblock %}
+</body>
+</html>

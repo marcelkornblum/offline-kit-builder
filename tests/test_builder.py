@@ -1,0 +1,112 @@
+"""Unit tests for offline-kit-builder."""
+from __future__ import annotations
+
+from collections.abc import Callable
+from pathlib import Path
+import pytest
+
+from offline_kit_builder.builder import build_site
+from offline_kit_builder.models import BuildConfig, FrontmatterError, SiteMode
+
+
+def test_build_site_cards_mode_sorts_by_priority_and_renders_zero_js_cards(
+    sample_cards_dir: Path,
+    build_config_factory: Callable[..., BuildConfig],
+) -> None:
+    config = build_config_factory(source_dir=sample_cards_dir, mode=SiteMode.CARDS)
+    result = build_site(config=config)
+
+    assert result.document_count == 2
+    assert result.slugs == ("water-card", "bleeding")
+
+    portal_html = (config.output_dir / "index.html").read_text(encoding="utf-8")
+    assert "portal.js" in portal_html
+    assert "reference.example.test" in portal_html
+    assert 'href="/maps/"' in portal_html
+    assert 'href="tel:999"' in portal_html
+    assert 'href="tel:0800111999"' in portal_html
+    assert "tourniquet" in portal_html
+    assert 'href="cards/bleeding.html"' in portal_html
+
+    bleeding_html = (config.output_dir / "cards" / "bleeding.html").read_text(encoding="utf-8")
+    assert "<script" not in bleeding_html
+    assert 'href="tel:999"' in bleeding_html
+    assert 'class="admonition danger"' in bleeding_html
+    assert 'href="water-card.html"' in bleeding_html
+    assert "CitizenAID" in bleeding_html
+
+    water_html = (config.output_dir / "cards" / "water-card.html").read_text(encoding="utf-8")
+    assert "<script" not in water_html
+    assert "<table>" in water_html
+
+
+def test_build_site_cards_mode_rejects_missing_frontmatter_fields(
+    tmp_path: Path,
+    build_config_factory: Callable[..., BuildConfig],
+) -> None:
+    bad_dir = tmp_path / "bad-cards"
+    bad_dir.mkdir()
+    (bad_dir / "incomplete.md").write_text(
+        """---
+title: "Incomplete Card"
+---
+
+Body text.
+""",
+        encoding="utf-8",
+    )
+    config = build_config_factory(source_dir=bad_dir, mode=SiteMode.CARDS)
+
+    with pytest.raises(FrontmatterError, match="missing required frontmatter fields"):
+        build_site(config=config)
+
+
+def test_build_site_cards_mode_rejects_invalid_urgency(
+    tmp_path: Path,
+    build_config_factory: Callable[..., BuildConfig],
+) -> None:
+    bad_dir = tmp_path / "bad-urgency"
+    bad_dir.mkdir()
+    (bad_dir / "bad.md").write_text(
+        """---
+title: "Bad Urgency"
+category: "Safety"
+urgency: "extreme"
+source_name: "GOV.UK"
+source_url: "https://www.gov.uk/"
+last_verified: "2026-12-27"
+emergency_numbers:
+  - "999"
+---
+
+Body text.
+""",
+        encoding="utf-8",
+    )
+    config = build_config_factory(source_dir=bad_dir, mode=SiteMode.CARDS)
+
+    with pytest.raises(FrontmatterError, match="invalid urgency"):
+        build_site(config=config)
+
+
+def test_build_site_runbook_mode_resolves_obsidian_syntax_and_copies_assets(
+    sample_runbook_dir: Path,
+    build_config_factory: Callable[..., BuildConfig],
+) -> None:
+    config = build_config_factory(source_dir=sample_runbook_dir, mode=SiteMode.RUNBOOK)
+    result = build_site(config=config)
+
+    assert result.document_count == 2
+    assert result.asset_count == 2
+    assert (config.output_dir / "assets" / "attachments" / "stopcock.jpg").is_file()
+    assert (config.output_dir / "assets" / "attachments" / "boiler-manual.pdf").is_file()
+
+    shutoffs_html = (config.output_dir / "cards" / "shutoffs.html").read_text(encoding="utf-8")
+    assert "<script" not in shutoffs_html
+    assert 'href="tel:0800111999"' in shutoffs_html
+    assert 'alt="Under-sink water stopcock"' in shutoffs_html
+    assert 'src="../assets/attachments/stopcock.jpg"' in shutoffs_html
+    assert 'href="../assets/attachments/boiler-manual.pdf"' in shutoffs_html
+    assert 'class="attachment-link"' in shutoffs_html
+    assert 'href="local-contacts.html"' in shutoffs_html
+    assert 'class="admonition warning"' in shutoffs_html

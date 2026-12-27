@@ -1,0 +1,473 @@
+"""Compile Markdown Action Cards or Obsidian Runbook notes into a static HTML site."""
+from __future__ import annotations
+
+from datetime import date, datetime, timezone
+from pathlib import Path
+import re
+import shutil
+
+from jinja2 import Environment, FileSystemLoader, StrictUndefined
+import markdown
+import yaml
+
+from offline_kit_builder.models import (
+    BuildConfig,
+    BuildResult,
+    DocumentMetadata,
+    EmergencyContact,
+    FrontmatterError,
+    HeaderNumber,
+    NavTile,
+    REQUIRED_CARD_FIELDS,
+    RenderedDocument,
+    STATIC_ASSET_EXTENSIONS,
+    SiteConfigError,
+    SiteMode,
+    Urgency,
+)
+from offline_kit_builder.obsidian import preprocess_obsidian_markdown, slugify_name
+
+_FRONTMATTER_PATTERN = re.compile(r"\A---\s*\n(.*?)\n---\s*(?:\n|\Z)", re.DOTALL)
+_HTML_TAG_PATTERN = re.compile(r"<[^>]+>")
+_WHITESPACE_PATTERN = re.compile(r"\s+")
+_LEADING_PHONE_PATTERN = re.compile(r"^((?:0\d{2,4}[\s\d]{5,10})|(?:\d{3}(?:\s+\d{3})?))(.*)$")
+_BOLD_UK_PHONE_PATTERN = re.compile(
+    r"(?<!\[)\*\*(999|112|111|105|101|116 123|0\d{3}\s+\d{3}\s+\d{3,4}|0\d{3}\s+\d{2}\s+\d{2}\s+\d{2})\*\*(?!\]\()"
+)
+
+
+def parse_emergency_contact(raw_entry: str) -> EmergencyContact:
+    """Extract a dialable phone number and description from a frontmatter entry."""
+    if "—" in raw_entry:
+        left, description = raw_entry.split("—", 1)
+    elif " - " in raw_entry:
+        left, description = raw_entry.split(" - ", 1)
+    else:
+        left, description = raw_entry, ""
+
+    left = left.strip()
+    description = description.strip()
+    match = _LEADING_PHONE_PATTERN.match(left)
+    if match is None:
+        return EmergencyContact(dial="", display=left, description=description)
+
+    number_text = match.group(1).strip()
+    remainder = match.group(2).strip()
+    dial_digits = re.sub(r"\D+", "", number_text)
+    full_description = f"{remainder} — {description}".strip(" —") if remainder else description
+    return EmergencyContact(
+        dial=dial_digits,
+        display=number_text,
+        description=full_description,
+    )
+
+
+def _replace_bold_phone_match(match: re.Match[str]) -> str:
+    """Wrap a bolded phone number in a Markdown tel: link."""
+    display_number = match.group(1)
+    dial_digits = re.sub(r"\D+", "", display_number)
+    return f"[**{display_number}**](tel:{dial_digits})"
+
+
+def linkify_phone_numbers(markdown_text: str) -> str:
+    """Convert bolded emergency phone numbers in Markdown into clickable tel: links."""
+    return _BOLD_UK_PHONE_PATTERN.sub(_replace_bold_phone_match, markdown_text)
+
+
+def load_site_yaml(config_path: Path) -> dict[str, object]:
+    """Load and validate a site YAML configuration file."""
+    if not config_path.is_file():
+        raise FileNotFoundError(f"Site config file does not exist: {config_path}")
+    parsed = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+    if parsed is None:
+        return {}
+    if not isinstance(parsed, dict):
+        raise SiteConfigError(f"{config_path.name}: top-level YAML must be a mapping.")
+    return parsed
+
+
+def parse_nav_tiles(raw_items: object) -> tuple[NavTile, ...]:
+    """Parse header navigation link definitions from site YAML."""
+    if raw_items is None:
+        return ()
+    if not isinstance(raw_items, list):
+        raise SiteConfigError("nav_tiles must be a list of mappings.")
+    tiles: list[NavTile] = []
+    for item in raw_items:
+        if not isinstance(item, dict) or "title" not in item or "href" not in item:
+            raise SiteConfigError("Each nav_tiles entry requires 'title' and 'href'.")
+        tiles.append(
+            NavTile(
+                title=str(item["title"]).strip(),
+                description=str(item.get("description") or "").strip(),
+                href=str(item["href"]).strip(),
+                variant=str(item.get("variant") or "library").strip(),
+                external=bool(item.get("external", False)),
+            )
+        )
+    return tuple(tiles)
+
+
+def parse_header_numbers(raw_items: object, field_name: str) -> tuple[HeaderNumber, ...]:
+    """Parse header quick-dial number pills from site YAML."""
+    if raw_items is None:
+        return ()
+    if not isinstance(raw_items, list):
+        raise SiteConfigError(f"{field_name} must be a list of mappings.")
+    numbers: list[HeaderNumber] = []
+    for item in raw_items:
+        if not isinstance(item, dict) or "label" not in item or "dial" not in item:
+            raise SiteConfigError(f"Each {field_name} entry requires 'label' and 'dial'.")
+        raw_urgency = str(item.get("urgency") or Urgency.STANDARD.value).strip().lower()
+        try:
+            urgency = Urgency(raw_urgency)
+        except ValueError as exc:
+            raise SiteConfigError(f"Invalid urgency '{raw_urgency}' in {field_name}.") from exc
+        numbers.append(
+            HeaderNumber(
+                label=str(item["label"]).strip(),
+                dial=re.sub(r"\D+", "", str(item["dial"])),
+                urgency=urgency,
+            )
+        )
+    return tuple(numbers)
+
+
+def split_frontmatter(raw_text: str) -> tuple[dict[str, object], str]:
+    """Extract optional YAML frontmatter and return it alongside the Markdown body."""
+    match = _FRONTMATTER_PATTERN.match(raw_text)
+    if match is None:
+        return {}, raw_text
+
+    parsed = yaml.safe_load(match.group(1))
+    if parsed is None:
+        return {}, raw_text[match.end() :]
+    if not isinstance(parsed, dict):
+        raise FrontmatterError("Frontmatter must be a YAML mapping.")
+    return parsed, raw_text[match.end() :]
+
+
+def _coerce_string_tuple(raw_value: object, field_name: str) -> tuple[str, ...]:
+    """Normalise a scalar or list frontmatter field into a tuple of non-empty strings."""
+    if raw_value is None:
+        return ()
+    if isinstance(raw_value, str):
+        cleaned = raw_value.strip()
+        return (cleaned,) if cleaned else ()
+    if isinstance(raw_value, list):
+        items: list[str] = []
+        for entry in raw_value:
+            text = str(entry).strip()
+            if text:
+                items.append(text)
+        return tuple(items)
+    raise FrontmatterError(f"Frontmatter field '{field_name}' must be a string or list.")
+
+
+def _coerce_date_string(raw_value: object) -> str:
+    """Convert YAML date or string values into an ISO date string."""
+    if isinstance(raw_value, datetime):
+        return raw_value.date().isoformat()
+    if isinstance(raw_value, date):
+        return raw_value.isoformat()
+    return str(raw_value).strip()
+
+
+def parse_document_metadata(
+    frontmatter: dict[str, object],
+    source_path: Path,
+    mode: SiteMode,
+) -> DocumentMetadata:
+    """Validate and coerce raw YAML frontmatter according to the active build mode."""
+    if mode is SiteMode.CARDS:
+        missing = [
+            field
+            for field in REQUIRED_CARD_FIELDS
+            if field not in frontmatter or frontmatter[field] is None
+        ]
+        if missing:
+            missing_list = ", ".join(missing)
+            raise FrontmatterError(
+                f"{source_path.name}: missing required frontmatter fields: {missing_list}"
+            )
+
+    raw_title = str(frontmatter.get("title") or source_path.stem.replace("-", " ").title()).strip()
+    if not raw_title:
+        raise FrontmatterError(f"{source_path.name}: title must not be empty.")
+
+    raw_category = str(frontmatter.get("category") or "General").strip()
+    raw_urgency = str(frontmatter.get("urgency") or Urgency.STANDARD.value).strip().lower()
+    try:
+        urgency = Urgency(raw_urgency)
+    except ValueError as exc:
+        valid = ", ".join(level.value for level in Urgency)
+        raise FrontmatterError(
+            f"{source_path.name}: invalid urgency '{raw_urgency}' (expected one of: {valid})"
+        ) from exc
+
+    raw_priority = frontmatter.get("priority", 100)
+    try:
+        priority = int(raw_priority)
+    except (TypeError, ValueError) as exc:
+        raise FrontmatterError(
+            f"{source_path.name}: priority must be an integer (got {raw_priority!r})"
+        ) from exc
+
+    source_name = str(frontmatter.get("source_name") or "").strip()
+    source_url = str(frontmatter.get("source_url") or "").strip()
+    raw_verified = frontmatter.get("last_verified")
+    last_verified = _coerce_date_string(raw_value=raw_verified) if raw_verified is not None else ""
+    emergency_numbers = _coerce_string_tuple(
+        raw_value=frontmatter.get("emergency_numbers"),
+        field_name="emergency_numbers",
+    )
+    emergency_contacts = tuple(
+        parse_emergency_contact(raw_entry=entry) for entry in emergency_numbers
+    )
+    summary = str(frontmatter.get("summary") or "").strip()
+    keywords = _coerce_string_tuple(
+        raw_value=frontmatter.get("keywords"),
+        field_name="keywords",
+    )
+
+    return DocumentMetadata(
+        title=raw_title,
+        category=raw_category,
+        urgency=urgency,
+        priority=priority,
+        source_name=source_name,
+        source_url=source_url,
+        last_verified=last_verified,
+        emergency_numbers=emergency_numbers,
+        emergency_contacts=emergency_contacts,
+        summary=summary,
+        keywords=keywords,
+    )
+
+
+def _discover_markdown_files(source_dir: Path) -> list[Path]:
+    """Return sorted Markdown files under source_dir, ignoring hidden directories."""
+    files: list[Path] = []
+    for path in sorted(source_dir.rglob("*.md")):
+        relative_parts = path.relative_to(source_dir).parts
+        if any(part.startswith(".") for part in relative_parts):
+            continue
+        files.append(path)
+    return files
+
+
+def _copy_content_assets(source_dir: Path, output_dir: Path) -> dict[str, str]:
+    """Copy images and PDF attachments from source_dir into output_dir/assets/."""
+    asset_lookup: dict[str, str] = {}
+    assets_root = output_dir / "assets"
+
+    for path in sorted(source_dir.rglob("*")):
+        if not path.is_file():
+            continue
+        relative = path.relative_to(source_dir)
+        if any(part.startswith(".") for part in relative.parts):
+            continue
+        if path.suffix.lower() not in STATIC_ASSET_EXTENSIONS:
+            continue
+
+        destination = assets_root / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(path, destination)
+
+        href = f"../assets/{relative.as_posix()}"
+        asset_lookup[relative.as_posix().lower()] = href
+        asset_lookup.setdefault(path.name.lower(), href)
+
+    return asset_lookup
+
+
+def _build_page_lookup(
+    markdown_files: list[Path],
+    source_dir: Path,
+) -> tuple[dict[Path, str], dict[str, str]]:
+    """Assign unique slugs to every Markdown file and build a wikilink lookup index."""
+    slug_by_path: dict[Path, str] = {}
+    page_lookup: dict[str, str] = {}
+    used_slugs: set[str] = set()
+
+    for path in markdown_files:
+        relative = path.relative_to(source_dir)
+        base_slug = slugify_name(raw_name=path.stem)
+        slug = base_slug
+        suffix_counter = 2
+        while slug in used_slugs:
+            slug = f"{base_slug}-{suffix_counter}"
+            suffix_counter += 1
+        used_slugs.add(slug)
+        slug_by_path[path] = slug
+
+        href = f"{slug}.html"
+        relative_no_ext = relative.with_suffix("").as_posix().lower()
+        page_lookup[relative_no_ext] = href
+        page_lookup.setdefault(path.stem.lower(), href)
+        page_lookup.setdefault(slug, href)
+
+    return slug_by_path, page_lookup
+
+
+def _extract_plain_text(html_fragment: str) -> str:
+    """Strip HTML tags and collapse whitespace for client-side search indexing."""
+    without_tags = _HTML_TAG_PATTERN.sub(" ", html_fragment)
+    return _WHITESPACE_PATTERN.sub(" ", without_tags).strip()
+
+
+def _create_jinja_environment(templates_dir: Path) -> Environment:
+    """Configure a strict auto-escaping Jinja2 environment."""
+    return Environment(
+        loader=FileSystemLoader(str(templates_dir)),
+        autoescape=True,
+        undefined=StrictUndefined,
+        trim_blocks=True,
+        lstrip_blocks=True,
+    )
+
+
+def _toc_slugify(value: str, _separator: str) -> str:
+    """Normalise Markdown heading text into a consistent anchor slug."""
+    return slugify_name(raw_name=value)
+
+
+def _create_markdown_renderer() -> markdown.Markdown:
+    """Instantiate a Markdown parser with tables, fenced code, admonitions, and anchors."""
+    return markdown.Markdown(
+        extensions=[
+            "tables",
+            "fenced_code",
+            "admonition",
+            "attr_list",
+            "toc",
+        ],
+        extension_configs={
+            "toc": {"slugify": _toc_slugify},
+        },
+        output_format="html",
+    )
+
+
+def _prepare_output_directory(output_dir: Path) -> None:
+    """Ensure clean cards/, static/, and assets/ subdirectories exist in output_dir."""
+    output_dir.mkdir(parents=True, exist_ok=True)
+    for managed_dir in ("cards", "static", "assets"):
+        target = output_dir / managed_dir
+        if target.exists():
+            shutil.rmtree(target)
+        target.mkdir(parents=True, exist_ok=True)
+
+
+def build_site(config: BuildConfig) -> BuildResult:
+    """Compile all Markdown files and assets in config.source_dir into config.output_dir."""
+    if not config.source_dir.is_dir():
+        raise FileNotFoundError(f"Source directory does not exist: {config.source_dir}")
+
+    _prepare_output_directory(output_dir=config.output_dir)
+    shutil.copytree(config.static_dir, config.output_dir / "static", dirs_exist_ok=True)
+
+    markdown_files = _discover_markdown_files(source_dir=config.source_dir)
+    asset_lookup = _copy_content_assets(
+        source_dir=config.source_dir,
+        output_dir=config.output_dir,
+    )
+    slug_by_path, page_lookup = _build_page_lookup(
+        markdown_files=markdown_files,
+        source_dir=config.source_dir,
+    )
+
+    renderer = _create_markdown_renderer()
+    documents: list[RenderedDocument] = []
+
+    for path in markdown_files:
+        raw_text = path.read_text(encoding="utf-8")
+        frontmatter, body_markdown = split_frontmatter(raw_text=raw_text)
+        metadata = parse_document_metadata(
+            frontmatter=frontmatter,
+            source_path=path,
+            mode=config.mode,
+        )
+        preprocessed = preprocess_obsidian_markdown(
+            markdown_text=body_markdown,
+            page_lookup=page_lookup,
+            asset_lookup=asset_lookup,
+        )
+        linked_markdown = linkify_phone_numbers(markdown_text=preprocessed)
+        renderer.reset()
+        body_html = renderer.convert(linked_markdown)
+        plain_text = _extract_plain_text(html_fragment=body_html)
+        slug = slug_by_path[path]
+        search_parts = [
+            metadata.title,
+            metadata.category,
+            metadata.urgency.value,
+            metadata.urgency.label,
+            metadata.summary,
+            " ".join(metadata.keywords),
+            " ".join(metadata.emergency_numbers),
+            plain_text,
+        ]
+        search_blob = _WHITESPACE_PATTERN.sub(" ", " ".join(search_parts)).strip().lower()
+
+        documents.append(
+            RenderedDocument(
+                slug=slug,
+                source_path=path,
+                relative_url=f"cards/{slug}.html",
+                metadata=metadata,
+                body_html=body_html,
+                plain_text=plain_text,
+                search_blob=search_blob,
+            )
+        )
+
+    documents.sort(
+        key=lambda doc: (
+            doc.metadata.priority,
+            doc.metadata.urgency.sort_rank,
+            doc.metadata.title.lower(),
+        )
+    )
+
+    built_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    jinja_env = _create_jinja_environment(templates_dir=config.templates_dir)
+
+    card_template = jinja_env.get_template("card.html")
+    for doc in documents:
+        card_html = card_template.render(
+            site_title=config.site_title,
+            site_subtitle=config.site_subtitle,
+            mode=config.mode.value,
+            document=doc,
+            nav_tiles=config.nav_tiles,
+            primary_numbers=config.primary_numbers,
+            extra_numbers=config.extra_numbers,
+            built_at=built_at,
+            asset_prefix="../static",
+            home_href="../index.html",
+        )
+        (config.output_dir / doc.relative_url).write_text(card_html, encoding="utf-8")
+
+    portal_template = jinja_env.get_template("portal.html")
+    portal_html = portal_template.render(
+        site_title=config.site_title,
+        site_subtitle=config.site_subtitle,
+        mode=config.mode.value,
+        documents=documents,
+        nav_tiles=config.nav_tiles,
+        primary_numbers=config.primary_numbers,
+        extra_numbers=config.extra_numbers,
+        built_at=built_at,
+        asset_prefix="static",
+        home_href="index.html",
+    )
+    (config.output_dir / "index.html").write_text(portal_html, encoding="utf-8")
+
+    unique_assets = len(set(asset_lookup.values()))
+    return BuildResult(
+        document_count=len(documents),
+        asset_count=unique_assets,
+        output_dir=config.output_dir,
+        slugs=tuple(doc.slug for doc in documents),
+    )
