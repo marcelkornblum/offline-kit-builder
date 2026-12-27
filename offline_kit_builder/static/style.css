@@ -111,11 +111,8 @@
     padding-block: 0.75rem;
     border-bottom: 3px solid var(--header-border);
     box-shadow: 0 2px 8px rgb(11 18 32 / 0.18);
-    transition: transform 180ms ease;
-
-    &[data-header-hidden="true"] {
-      transform: translateY(-100%);
-    }
+    transform: translateY(calc(-1 * var(--header-offset, 0px)));
+    will-change: transform;
 
     & .header-row {
       display: flex;
@@ -356,7 +353,7 @@
 
   .context-bar {
     position: fixed;
-    top: 0;
+    top: var(--header-visible, 0px);
     left: 0;
     right: 0;
     z-index: var(--z-context);
@@ -364,11 +361,6 @@
     color: #ffffff;
     border-bottom: 2px solid var(--header-border);
     box-shadow: 0 3px 10px rgb(11 18 32 / 0.24);
-    transition: top 180ms ease;
-
-    &[data-below-header="true"] {
-      top: var(--header-height, 4.1rem);
-    }
 
     &[hidden] {
       display: none;

@@ -86,25 +86,23 @@
   const articleBody = document.querySelector("[data-article-body]");
 
   let headerHeight = 66;
-  let headerHidden = false;
-  let lastScrollY = window.scrollY;
+  let headerOffset = 0;
+  let lastScrollY = Math.max(0, window.scrollY);
+
+  const applyHeaderOffset = () => {
+    const visibleHeight = Math.max(0, headerHeight - headerOffset);
+    document.documentElement.style.setProperty("--header-offset", `${headerOffset}px`);
+    document.documentElement.style.setProperty("--header-visible", `${visibleHeight}px`);
+  };
 
   const syncHeaderMetrics = () => {
     if (!siteHeader) {
       return;
     }
     headerHeight = siteHeader.offsetHeight || 66;
+    headerOffset = Math.min(headerHeight, Math.max(0, headerOffset));
     document.documentElement.style.setProperty("--header-height", `${headerHeight}px`);
-  };
-
-  const setHeaderHidden = (hidden) => {
-    headerHidden = hidden;
-    if (siteHeader) {
-      siteHeader.dataset.headerHidden = hidden ? "true" : "false";
-    }
-    if (contextBar) {
-      contextBar.dataset.belowHeader = hidden ? "false" : "true";
-    }
+    applyHeaderOffset();
   };
 
   const headings = articleBody
@@ -126,7 +124,7 @@
     }
     const articleTitle = (contextBar.dataset.articleTitle || "").trim();
     const headerBottom = articleHeader.getBoundingClientRect().bottom;
-    const pinnedOffset = headerHidden ? 0 : headerHeight;
+    const pinnedOffset = Math.max(0, headerHeight - headerOffset);
     const showBar = headerBottom < pinnedOffset;
     contextBar.hidden = !showBar;
     if (!showBar) {
@@ -170,20 +168,18 @@
     const currentY = Math.max(0, window.scrollY);
     const delta = currentY - lastScrollY;
 
-    if (currentY <= 16) {
-      setHeaderHidden(false);
-    } else if (delta > 6 && currentY > headerHeight) {
-      setHeaderHidden(true);
-    } else if (delta < -6) {
-      setHeaderHidden(false);
+    if (currentY <= 0) {
+      headerOffset = 0;
+    } else {
+      headerOffset = Math.min(headerHeight, Math.max(0, headerOffset + delta));
     }
 
     lastScrollY = currentY;
+    applyHeaderOffset();
     updateContextHeading();
   };
 
   syncHeaderMetrics();
-  setHeaderHidden(false);
   updateContextHeading();
 
   window.addEventListener("scroll", onScroll, { passive: true });
