@@ -28,9 +28,12 @@
     <article
       class="card-item"
       data-card
+      data-index="{{ loop.index0 }}"
       data-urgency="{{ doc.metadata.urgency.value }}"
       data-category="{{ doc.metadata.category|lower }}"
-      data-search="{{ doc.search_blob }}"
+      data-title="{{ doc.metadata.title|lower }}"
+      data-keywords="{{ (doc.metadata.category ~ ' ' ~ doc.metadata.summary ~ ' ' ~ (doc.metadata.keywords|join(' ')) ~ ' ' ~ (doc.metadata.emergency_numbers|join(' ')))|lower }}"
+      data-body="{{ doc.plain_text|lower }}"
     >
       <a class="card-link" href="{{ doc.relative_url }}">
         <div class="card-meta">

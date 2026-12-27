@@ -26,6 +26,8 @@ def test_build_site_cards_mode_sorts_by_priority_and_renders_zero_js_cards(
     assert 'href="tel:999"' in portal_html
     assert 'href="tel:0800111999"' in portal_html
     assert "tourniquet" in portal_html
+    assert 'data-title="catastrophic bleeding"' in portal_html
+    assert "zero internet or login required" not in portal_html
     assert 'href="cards/bleeding.html"' in portal_html
 
     bleeding_html = (config.output_dir / "cards" / "bleeding.html").read_text(encoding="utf-8")
