@@ -382,3 +382,50 @@ Body.
         )
         with pytest.raises(FrontmatterError, match=expected_error):
             build_site(config=config)
+
+
+def test_build_site_runbook_ignores_underscore_templates_and_assets(
+    tmp_path: Path,
+    build_config_factory: Callable[..., BuildConfig],
+) -> None:
+    source_dir = tmp_path / "runbook"
+    (source_dir / "_templates").mkdir(parents=True)
+    (source_dir / "_templates" / "Runbook Page.md").write_text(
+        "---\ntitle: Template\n---\nTemplate body.\n",
+        encoding="utf-8",
+    )
+    (source_dir / "_templates" / "diagram.png").write_bytes(b"png")
+    (source_dir / "Water Stopcock.md").write_text(
+        "---\ntitle: Water Stopcock\ncategory: Utilities\n---\nUnder the sink.\n",
+        encoding="utf-8",
+    )
+    config = build_config_factory(source_dir=source_dir, mode=SiteMode.RUNBOOK)
+    result = build_site(config=config)
+
+    assert result.document_count == 1
+    assert result.slugs == ("water-stopcock",)
+    assert result.asset_count == 0
+
+
+def test_build_site_renders_hidden_probe_url_on_drawer_group(
+    sample_cards_dir: Path,
+    build_config_factory: Callable[..., BuildConfig],
+) -> None:
+    from dataclasses import replace
+    from offline_kit_builder.models import DrawerGroup
+
+    base_config = build_config_factory(source_dir=sample_cards_dir, mode=SiteMode.CARDS)
+    config = replace(
+        base_config,
+        drawer_groups=(
+            DrawerGroup(
+                title="Home Guide",
+                href="https://house.kornblums.org",
+                description="Home shutoffs and manuals",
+                probe_url="https://house.kornblums.org/ping",
+            ),
+        ),
+    )
+    build_site(config=config)
+    portal_html = (config.output_dir / "index.html").read_text(encoding="utf-8")
+    assert 'data-probe-url="https://house.kornblums.org/ping" hidden' in portal_html

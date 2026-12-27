@@ -63,12 +63,11 @@
               <span class="drawer-link-body">
                 <span class="drawer-link-title">All {{ "Topics" if mode == "cards" else "Runbook Notes" }}</span>
               </span>
-              <span class="drawer-chevron" aria-hidden="true">&rsaquo;</span>
             </a>
           </li>
           {% endif %}
           {% for group in drawer_groups %}
-          <li class="drawer-nav-branch">
+          <li class="drawer-nav-branch"{% if group.probe_url %} data-probe-url="{{ group.probe_url }}" hidden{% endif %}>
             {% if group.href %}
             <a class="drawer-link" href="{{ group.href }}">
               <span class="drawer-link-body">
@@ -77,7 +76,6 @@
                 <span class="drawer-link-desc">{{ group.description }}</span>
                 {% endif %}
               </span>
-              <span class="drawer-chevron" aria-hidden="true">{{ "↗" if group.href.startswith("http") else "›" }}</span>
             </a>
             {% else %}
             <span class="drawer-heading">{{ group.title }}</span>
@@ -93,7 +91,6 @@
                     <span class="drawer-link-desc">{{ link.description }}</span>
                     {% endif %}
                   </span>
-                  <span class="drawer-chevron" aria-hidden="true">{{ "↗" if (link.external or link.href.startswith("http")) else "›" }}</span>
                 </a>
               </li>
               {% endfor %}

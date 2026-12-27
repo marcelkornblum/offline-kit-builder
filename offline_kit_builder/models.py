@@ -128,6 +128,7 @@ class DrawerGroup:
     href: str = ""
     description: str = ""
     links: tuple[NavTile, ...] = ()
+    probe_url: str = ""
 
 
 @dataclass(frozen=True)

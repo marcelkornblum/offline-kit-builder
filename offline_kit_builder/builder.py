@@ -252,6 +252,7 @@ def parse_drawer_groups(raw_items: object) -> tuple[DrawerGroup, ...]:
                 href=href,
                 description=str(item.get("description") or "").strip(),
                 links=links,
+                probe_url=str(item.get("probe_url") or "").strip(),
             )
         )
     return tuple(groups)
@@ -488,12 +489,17 @@ def parse_document_metadata(
     )
 
 
+def _is_ignored_path(relative_parts: tuple[str, ...]) -> bool:
+    """Return True for hidden or underscore-prefixed paths (e.g. .obsidian, _templates)."""
+    return any(part.startswith((".", "_")) for part in relative_parts)
+
+
 def _discover_markdown_files(source_dir: Path) -> list[Path]:
-    """Return sorted Markdown files under source_dir, ignoring hidden directories."""
+    """Return sorted Markdown files under source_dir, ignoring hidden and underscore paths."""
     files: list[Path] = []
     for path in sorted(source_dir.rglob("*.md")):
         relative_parts = path.relative_to(source_dir).parts
-        if any(part.startswith(".") for part in relative_parts):
+        if _is_ignored_path(relative_parts=relative_parts):
             continue
         files.append(path)
     return files
@@ -508,7 +514,7 @@ def _copy_content_assets(source_dir: Path, output_dir: Path) -> dict[str, str]:
         if not path.is_file():
             continue
         relative = path.relative_to(source_dir)
-        if any(part.startswith(".") for part in relative.parts):
+        if _is_ignored_path(relative_parts=relative.parts):
             continue
         if path.suffix.lower() not in STATIC_ASSET_EXTENSIONS:
             continue

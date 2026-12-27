@@ -218,6 +218,36 @@
     { passive: true }
   );
 
+  for (const probedItem of document.querySelectorAll("[data-probe-url]")) {
+    const probeUrl = (probedItem.dataset.probeUrl || "").trim();
+    if (!probeUrl) {
+      continue;
+    }
+    const cacheKey = `probe:${probeUrl}`;
+    try {
+      if (window.sessionStorage && window.sessionStorage.getItem(cacheKey) === "1") {
+        probedItem.hidden = false;
+      }
+    } catch {
+      // Ignore storage access errors in restricted browsing modes.
+    }
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 1500);
+    fetch(probeUrl, { mode: "cors", cache: "no-store", signal: controller.signal })
+      .then((response) => {
+        if (response.ok) {
+          probedItem.hidden = false;
+          try {
+            window.sessionStorage?.setItem(cacheKey, "1");
+          } catch {
+            // Ignore storage access errors.
+          }
+        }
+      })
+      .catch(() => {})
+      .finally(() => window.clearTimeout(timer));
+  }
+
   const swUrl = document.body.dataset.swUrl;
   if (swUrl && "serviceWorker" in navigator) {
     navigator.serviceWorker.register(swUrl).catch(() => {});
