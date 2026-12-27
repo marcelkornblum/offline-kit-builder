@@ -95,6 +95,7 @@ class EmergencyContact:
     dial: str
     display: str
     description: str
+    urgency: Urgency = Urgency.STANDARD
 
 
 @dataclass(frozen=True)

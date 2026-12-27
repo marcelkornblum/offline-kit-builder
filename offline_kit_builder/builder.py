@@ -36,6 +36,19 @@ _BOLD_UK_PHONE_PATTERN = re.compile(
 )
 
 
+_CRITICAL_DIAL_NUMBERS: frozenset[str] = frozenset({"999", "112", "0800111999"})
+_HIGH_DIAL_NUMBERS: frozenset[str] = frozenset({"111", "03459881188", "03002000100"})
+
+
+def _classify_dial_urgency(dial_digits: str) -> Urgency:
+    """Map a dialable emergency number to its visual urgency tier."""
+    if dial_digits in _CRITICAL_DIAL_NUMBERS:
+        return Urgency.CRITICAL
+    if dial_digits in _HIGH_DIAL_NUMBERS:
+        return Urgency.HIGH
+    return Urgency.STANDARD
+
+
 def parse_emergency_contact(raw_entry: str) -> EmergencyContact:
     """Extract a dialable phone number and description from a frontmatter entry."""
     if "—" in raw_entry:
@@ -59,6 +72,7 @@ def parse_emergency_contact(raw_entry: str) -> EmergencyContact:
         dial=dial_digits,
         display=number_text,
         description=full_description,
+        urgency=_classify_dial_urgency(dial_digits=dial_digits),
     )
 
 

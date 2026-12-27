@@ -485,15 +485,27 @@
       min-height: 2.85rem;
       padding: 0.55rem 0.95rem;
       border-radius: var(--radius-sm);
-      background-color: var(--critical-border);
+      background-color: var(--standard-border);
       color: #ffffff;
       text-decoration: none;
       font-size: 0.96rem;
       line-height: 1.3;
 
+      &[data-urgency="critical"] {
+        background-color: var(--critical-border);
+      }
+
+      &[data-urgency="high"] {
+        background-color: var(--high-border);
+      }
+
+      &[data-urgency="standard"] {
+        background-color: var(--standard-border);
+      }
+
       &:hover,
       &:focus-visible {
-        background-color: var(--critical-ink);
+        filter: brightness(0.88);
         outline: 3px solid var(--ink);
         outline-offset: 2px;
       }
