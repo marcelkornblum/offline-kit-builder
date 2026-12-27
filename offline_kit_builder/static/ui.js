@@ -78,65 +78,121 @@
     }
   });
 
+  const siteHeader = document.querySelector("[data-site-header]");
   const contextBar = document.querySelector("[data-context-bar]");
   const contextParent = document.querySelector("[data-context-parent]");
   const contextCurrent = document.querySelector("[data-context-current]");
   const articleHeader = document.querySelector("[data-article-header]");
   const articleBody = document.querySelector("[data-article-body]");
 
-  if (contextBar && contextParent && contextCurrent && articleHeader && articleBody) {
-    const articleTitle = (contextBar.dataset.articleTitle || "").trim();
-    const headings = Array.from(articleBody.querySelectorAll("h2, h3"));
+  let headerHeight = 66;
+  let headerHidden = false;
+  let lastScrollY = window.scrollY;
+
+  const syncHeaderMetrics = () => {
+    if (!siteHeader) {
+      return;
+    }
+    headerHeight = siteHeader.offsetHeight || 66;
+    document.documentElement.style.setProperty("--header-height", `${headerHeight}px`);
+  };
+
+  const setHeaderHidden = (hidden) => {
+    headerHidden = hidden;
+    if (siteHeader) {
+      siteHeader.dataset.headerHidden = hidden ? "true" : "false";
+    }
+    if (contextBar) {
+      contextBar.dataset.belowHeader = hidden ? "false" : "true";
+    }
+  };
+
+  const headings = articleBody
+    ? Array.from(articleBody.querySelectorAll("h2, h3"))
+    : [];
+
+  if (contextBar) {
     const scrollTopBtn = contextBar.querySelector("[data-scroll-top]");
     if (scrollTopBtn) {
       scrollTopBtn.addEventListener("click", () => {
         window.scrollTo({ top: 0, behavior: "smooth" });
       });
     }
-
-    const updateContextHeading = () => {
-      const headerBottom = articleHeader.getBoundingClientRect().bottom;
-      const showBar = headerBottom < 0;
-      contextBar.hidden = !showBar;
-      if (!showBar) {
-        return;
-      }
-
-      const threshold = contextBar.offsetHeight + 16;
-      let currentH2 = "";
-      let currentH3 = "";
-
-      for (const heading of headings) {
-        if (heading.getBoundingClientRect().top <= threshold) {
-          const text = heading.textContent.trim();
-          if (heading.tagName === "H2") {
-            currentH2 = text;
-            currentH3 = "";
-          } else {
-            currentH3 = text;
-          }
-        } else {
-          break;
-        }
-      }
-
-      if (currentH3) {
-        contextParent.textContent = currentH2 || articleTitle;
-        contextParent.hidden = !contextParent.textContent;
-        contextCurrent.textContent = currentH3;
-      } else if (currentH2) {
-        contextParent.textContent = articleTitle;
-        contextParent.hidden = !articleTitle;
-        contextCurrent.textContent = currentH2;
-      } else {
-        contextParent.textContent = "";
-        contextParent.hidden = true;
-        contextCurrent.textContent = articleTitle;
-      }
-    };
-
-    window.addEventListener("scroll", updateContextHeading, { passive: true });
-    window.addEventListener("resize", updateContextHeading, { passive: true });
-    updateContextHeading();
   }
+
+  const updateContextHeading = () => {
+    if (!contextBar || !contextParent || !contextCurrent || !articleHeader) {
+      return;
+    }
+    const articleTitle = (contextBar.dataset.articleTitle || "").trim();
+    const headerBottom = articleHeader.getBoundingClientRect().bottom;
+    const pinnedOffset = headerHidden ? 0 : headerHeight;
+    const showBar = headerBottom < pinnedOffset;
+    contextBar.hidden = !showBar;
+    if (!showBar) {
+      return;
+    }
+
+    const threshold = pinnedOffset + contextBar.offsetHeight + 16;
+    let currentH2 = "";
+    let currentH3 = "";
+
+    for (const heading of headings) {
+      if (heading.getBoundingClientRect().top <= threshold) {
+        const text = heading.textContent.trim();
+        if (heading.tagName === "H2") {
+          currentH2 = text;
+          currentH3 = "";
+        } else {
+          currentH3 = text;
+        }
+      } else {
+        break;
+      }
+    }
+
+    if (currentH3) {
+      contextParent.textContent = currentH2 || articleTitle;
+      contextParent.hidden = !contextParent.textContent;
+      contextCurrent.textContent = currentH3;
+    } else if (currentH2) {
+      contextParent.textContent = articleTitle;
+      contextParent.hidden = !articleTitle;
+      contextCurrent.textContent = currentH2;
+    } else {
+      contextParent.textContent = "";
+      contextParent.hidden = true;
+      contextCurrent.textContent = articleTitle;
+    }
+  };
+
+  const onScroll = () => {
+    const currentY = Math.max(0, window.scrollY);
+    const delta = currentY - lastScrollY;
+
+    if (currentY <= 16) {
+      setHeaderHidden(false);
+    } else if (delta > 6 && currentY > headerHeight) {
+      setHeaderHidden(true);
+    } else if (delta < -6) {
+      setHeaderHidden(false);
+    }
+
+    lastScrollY = currentY;
+    updateContextHeading();
+  };
+
+  syncHeaderMetrics();
+  setHeaderHidden(false);
+  updateContextHeading();
+
+  window.addEventListener("scroll", onScroll, { passive: true });
+  window.addEventListener(
+    "resize",
+    () => {
+      syncHeaderMetrics();
+      updateContextHeading();
+    },
+    { passive: true }
+  );
 })();

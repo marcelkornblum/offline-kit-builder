@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timezone
+import hashlib
 from pathlib import Path
 import re
 import shutil
@@ -557,6 +558,16 @@ def _prepare_output_directory(output_dir: Path) -> None:
         target.mkdir(parents=True, exist_ok=True)
 
 
+def _compute_static_version(static_dir: Path) -> str:
+    """Compute a short deterministic content hash across static assets for cache busting."""
+    digest = hashlib.sha256()
+    for path in sorted(static_dir.rglob("*")):
+        if path.is_file():
+            digest.update(path.relative_to(static_dir).as_posix().encode("utf-8"))
+            digest.update(path.read_bytes())
+    return digest.hexdigest()[:10]
+
+
 def build_site(config: BuildConfig) -> BuildResult:
     """Compile all Markdown files and assets in config.source_dir into config.output_dir."""
     if not config.source_dir.is_dir():
@@ -639,6 +650,7 @@ def build_site(config: BuildConfig) -> BuildResult:
     )
 
     built_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    asset_version = _compute_static_version(static_dir=config.static_dir)
     jinja_env = _create_jinja_environment(templates_dir=config.templates_dir)
 
     card_template = jinja_env.get_template("card.html")
@@ -652,6 +664,7 @@ def build_site(config: BuildConfig) -> BuildResult:
             drawer_numbers=config.drawer_numbers,
             built_at=built_at,
             asset_prefix="../static",
+            asset_version=asset_version,
             home_href="../index.html",
         )
         (config.output_dir / doc.relative_url).write_text(card_html, encoding="utf-8")
@@ -666,6 +679,7 @@ def build_site(config: BuildConfig) -> BuildResult:
         drawer_numbers=config.drawer_numbers,
         built_at=built_at,
         asset_prefix="static",
+        asset_version=asset_version,
         home_href="index.html",
     )
     (config.output_dir / "index.html").write_text(portal_html, encoding="utf-8")

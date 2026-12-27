@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block page_title %}{{ site_title }}{% endblock %}</title>
-  <link rel="stylesheet" href="{{ asset_prefix }}/style.css">
+  <link rel="stylesheet" href="{{ asset_prefix }}/style.css?v={{ asset_version }}">
 </head>
 <body data-mode="{{ mode }}">
-  <header class="site-header">
+  <header class="site-header" data-site-header>
     <div class="shell">
       <div class="header-row">
         <a class="brand" href="{{ home_href }}">
@@ -121,7 +121,7 @@
 
   {% block overlays %}{% endblock %}
 
-  <script src="{{ asset_prefix }}/ui.js" defer></script>
+  <script src="{{ asset_prefix }}/ui.js?v={{ asset_version }}" defer></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>
