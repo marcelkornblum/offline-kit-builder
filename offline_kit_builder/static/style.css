@@ -349,6 +349,44 @@
     & .drawer-number-list {
       gap: 0.45rem;
     }
+
+    & .drawer-footer {
+      flex-shrink: 0;
+      padding: 0.85rem 1.1rem max(1rem, env(safe-area-inset-bottom));
+      border-top: 1px solid var(--border-subtle);
+      background-color: var(--surface-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+
+      &[hidden] {
+        display: none;
+      }
+    }
+
+    & .drawer-install-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      width: 100%;
+      min-height: 2.75rem;
+      padding: 0.5rem 1rem;
+      border-radius: var(--radius-sm);
+      border: 1.5px solid var(--header-bg);
+      background-color: var(--header-bg);
+      color: #ffffff;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+
+      &:hover,
+      &:focus-visible {
+        background-color: var(--header-surface);
+        outline: 3px solid var(--accent);
+        outline-offset: 2px;
+      }
+    }
   }
 
   .context-bar {
@@ -627,80 +665,9 @@
     }
   }
 
-  .install-pill-wrap {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.4rem;
-    margin-top: 0.75rem;
-
-    &[hidden] {
-      display: none;
-    }
-  }
-
-  .install-pill {
-    display: inline-flex;
-    align-items: stretch;
-    border-radius: 999px;
-    overflow: hidden;
-    background-color: var(--header-bg);
-    border: 1.5px solid var(--header-divider);
-    box-shadow: 0 2px 6px rgb(11 18 32 / 0.14);
-  }
-
-  .install-pill-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45rem;
-    min-height: 2.3rem;
-    padding: 0.3rem 0.9rem;
-    border: 0;
-    background: transparent;
-    color: #ffffff;
-    font-size: 0.9rem;
-    font-weight: 700;
-    cursor: pointer;
-
-    & .ui-icon {
-      width: 1rem;
-      height: 1rem;
-    }
-
-    &:hover,
-    &:focus-visible {
-      background-color: var(--header-surface);
-      outline: 3px solid #ffffff;
-      outline-offset: -3px;
-    }
-  }
-
-  .install-pill-dismiss {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 2.25rem;
-    min-height: 2.3rem;
-    padding: 0 0.55rem;
-    border: 0;
-    border-left: 1px solid rgb(255 255 255 / 0.22);
-    background: transparent;
-    color: #ffffff;
-    font-size: 1.15rem;
-    line-height: 1;
-    cursor: pointer;
-
-    &:hover,
-    &:focus-visible {
-      background-color: var(--header-surface);
-      outline: 3px solid #ffffff;
-      outline-offset: -3px;
-    }
-  }
-
   .install-hint {
     margin: 0;
-    font-size: 0.88rem;
+    font-size: 0.86rem;
     color: var(--ink-muted);
     text-align: center;
 

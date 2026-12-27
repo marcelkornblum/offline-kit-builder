@@ -202,25 +202,16 @@
 
   const installWrap = document.querySelector("[data-install-wrap]");
   const installTrigger = document.querySelector("[data-install-trigger]");
-  const installDismiss = document.querySelector("[data-install-dismiss]");
   const installHint = document.querySelector("[data-install-hint]");
 
-  if (installWrap && installTrigger && installDismiss) {
-    const dismissKey = "offline-kit-install-dismissed";
+  if (installWrap && installTrigger) {
     const isStandalone =
       window.matchMedia("(display-mode: standalone)").matches ||
       window.navigator.standalone === true;
-    const isDismissed = (() => {
-      try {
-        return window.localStorage.getItem(dismissKey) === "1";
-      } catch {
-        return false;
-      }
-    })();
 
     let deferredPrompt = null;
 
-    if (!isStandalone && !isDismissed) {
+    if (!isStandalone) {
       const isIos = /iphone|ipad|ipod/i.test(window.navigator.userAgent);
       if (isIos) {
         installWrap.hidden = false;
@@ -249,15 +240,6 @@
         }
         if (installHint) {
           installHint.hidden = !installHint.hidden;
-        }
-      });
-
-      installDismiss.addEventListener("click", () => {
-        installWrap.hidden = true;
-        try {
-          window.localStorage.setItem(dismissKey, "1");
-        } catch {
-          // Ignore storage quota / privacy mode errors.
         }
       });
     }
