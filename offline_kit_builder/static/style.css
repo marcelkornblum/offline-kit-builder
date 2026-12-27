@@ -479,11 +479,11 @@
 
     & .emergency-button {
       display: inline-flex;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
       align-items: center;
-      gap: 0.35rem;
-      min-height: 2.75rem;
-      padding: 0.5rem 0.95rem;
+      gap: 0.65rem;
+      min-height: 2.85rem;
+      padding: 0.55rem 0.95rem;
       border-radius: var(--radius-sm);
       background-color: var(--critical-border);
       color: #ffffff;
@@ -501,11 +501,15 @@
 
     & .emergency-button-number {
       font-weight: 800;
+      font-size: 1.05rem;
       white-space: nowrap;
+      flex-shrink: 0;
     }
 
     & .emergency-button-desc {
       font-weight: 600;
+      padding-left: 0.65rem;
+      border-left: 1.5px solid rgb(255 255 255 / 0.45);
     }
 
     & .emergency-note {
@@ -519,6 +523,18 @@
       font-weight: 600;
       font-size: 0.95rem;
       color: var(--ink-muted);
+    }
+
+    @media (max-width: 40rem) {
+      & .emergency-strip-list {
+        flex-direction: column;
+      }
+
+      & .emergency-button,
+      & .emergency-note {
+        display: flex;
+        width: 100%;
+      }
     }
   }
 

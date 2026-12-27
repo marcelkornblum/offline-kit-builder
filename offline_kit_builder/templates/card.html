@@ -20,7 +20,7 @@
         <li>
           {% if contact.dial %}
           <a class="emergency-button" href="tel:{{ contact.dial }}">
-            <strong class="emergency-button-number">{{ contact.display }}</strong>{% if contact.description %} <span class="emergency-button-desc">— {{ contact.description }}</span>{% endif %}
+            <strong class="emergency-button-number">{{ contact.display }}</strong>{% if contact.description %}<span class="emergency-button-desc">{{ contact.description }}</span>{% endif %}
           </a>
           {% else %}
           <span class="emergency-note">{{ contact.display }}{% if contact.description %} — {{ contact.description }}{% endif %}</span>
