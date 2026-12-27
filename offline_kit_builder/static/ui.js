@@ -78,19 +78,6 @@
     }
   });
 
-  const topPill = document.querySelector("[data-top-action-pill]");
-  const floatingPill = document.querySelector("[data-floating-pill]");
-  if (topPill && floatingPill && "IntersectionObserver" in window) {
-    const pillObserver = new IntersectionObserver(
-      (entries) => {
-        const entry = entries[0];
-        floatingPill.hidden = entry.isIntersecting;
-      },
-      { threshold: 0 }
-    );
-    pillObserver.observe(topPill);
-  }
-
   const contextBar = document.querySelector("[data-context-bar]");
   const contextSection = document.querySelector("[data-context-section]");
   const articleHeader = document.querySelector("[data-article-header]");

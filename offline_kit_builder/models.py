@@ -120,10 +120,12 @@ class DocumentMetadata:
 
 @dataclass(frozen=True)
 class DrawerGroup:
-    """Titled group of navigation links inside the global slide-over drawer."""
+    """Top-level navigation entry or titled group inside the global slide-over drawer."""
 
     title: str
-    links: tuple[NavTile, ...]
+    href: str = ""
+    description: str = ""
+    links: tuple[NavTile, ...] = ()
 
 
 @dataclass(frozen=True)

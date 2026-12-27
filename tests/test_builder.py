@@ -49,7 +49,6 @@ def test_build_site_cards_mode_sorts_by_priority_and_renders_drawer_and_sheets(
     assert "ui.js" in bleeding_html
     assert "portal.js" not in bleeding_html
     assert "data-context-bar" in bleeding_html
-    assert "data-top-action-pill" in bleeding_html
     assert "data-floating-pill" in bleeding_html
     assert 'data-sheet="call"' in bleeding_html
     assert 'data-sheet="nearby"' not in bleeding_html

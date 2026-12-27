@@ -166,18 +166,28 @@ def build_map_links(
 
 
 def parse_drawer_groups(raw_items: object) -> tuple[DrawerGroup, ...]:
-    """Parse grouped navigation link sections for the global drawer from site YAML."""
+    """Parse navigation entries and nested link groups for the global drawer from site YAML."""
     if raw_items is None:
         return ()
     if not isinstance(raw_items, list):
         raise SiteConfigError("drawer_groups must be a list of mappings.")
     groups: list[DrawerGroup] = []
     for item in raw_items:
-        if not isinstance(item, dict) or "title" not in item or "links" not in item:
-            raise SiteConfigError("Each drawer_groups entry requires 'title' and 'links'.")
-        title = str(item["title"]).strip()
-        links = parse_nav_tiles(raw_items=item["links"])
-        groups.append(DrawerGroup(title=title, links=links))
+        if not isinstance(item, dict) or "title" not in item:
+            raise SiteConfigError("Each drawer_groups entry requires 'title'.")
+        href = str(item.get("href") or "").strip()
+        raw_links = item.get("links")
+        links = parse_nav_tiles(raw_items=raw_links) if raw_links is not None else ()
+        if not href and not links:
+            raise SiteConfigError("Each drawer_groups entry requires 'href' or 'links'.")
+        groups.append(
+            DrawerGroup(
+                title=str(item["title"]).strip(),
+                href=href,
+                description=str(item.get("description") or "").strip(),
+                links=links,
+            )
+        )
     return tuple(groups)
 
 

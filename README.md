@@ -36,18 +36,13 @@ site_subtitle: "Offline emergency guidance."
 map_base_href: "/maps/"
 drawer_groups:
   - title: "Offline Map"
-    links:
-      - title: "Offline Map"
-        description: "Maps and local services without signal"
-        href: "/maps/"
-        variant: "maps"
+    href: "/maps/"
+    description: "Maps and local services without signal"
   - title: "Reference Library"
+    href: "https://reference.example.org"
     links:
       - title: "Wikipedia"
-        description: "Offline encyclopaedia"
         href: "https://reference.example.org/wikipedia"
-        variant: "library"
-        external: true
 drawer_numbers:
   - label: "999 Emergency"
     dial: "999"

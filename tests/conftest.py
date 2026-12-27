@@ -20,17 +20,12 @@ PACKAGE_DIR = Path(__file__).resolve().parents[1] / "offline_kit_builder"
 SAMPLE_DRAWER_GROUPS: tuple[DrawerGroup, ...] = (
     DrawerGroup(
         title="Offline Map",
-        links=(
-            NavTile(
-                title="Offline Map",
-                description="Maps and local services without signal",
-                href="/maps/",
-                variant="maps",
-            ),
-        ),
+        href="/maps/",
+        description="Maps and local services without signal",
     ),
     DrawerGroup(
         title="Reference Library",
+        href="https://reference.example.test",
         links=(
             NavTile(
                 title="Wikipedia",

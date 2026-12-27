@@ -48,23 +48,40 @@
     </div>
 
     <div class="drawer-body">
-      {% for group in drawer_groups %}
-      <nav class="drawer-section" aria-label="{{ group.title }}">
-        <h2 class="drawer-heading">{{ group.title }}</h2>
-        <ul class="drawer-link-list">
-          {% for link in group.links %}
-          <li>
-            <a class="drawer-link" data-variant="{{ link.variant }}" href="{{ link.href }}">
-              <span class="drawer-link-title">{{ link.title }}</span>
-              {% if link.description %}
-              <span class="drawer-link-desc">{{ link.description }}</span>
+      {% if drawer_groups %}
+      <nav class="drawer-section" aria-label="Site sections">
+        <ul class="drawer-nav-tree">
+          {% for group in drawer_groups %}
+          <li class="drawer-nav-branch">
+            {% if group.href %}
+            <a class="drawer-link" href="{{ group.href }}">
+              <span class="drawer-link-title">{{ group.title }}</span>
+              {% if group.description %}
+              <span class="drawer-link-desc">{{ group.description }}</span>
               {% endif %}
             </a>
+            {% else %}
+            <span class="drawer-heading">{{ group.title }}</span>
+            {% endif %}
+            {% if group.links %}
+            <ul class="{{ 'drawer-sublist' if group.href else 'drawer-link-list' }}">
+              {% for link in group.links %}
+              <li>
+                <a class="{{ 'drawer-sublink' if group.href else 'drawer-link' }}" href="{{ link.href }}">
+                  <span class="drawer-link-title">{{ link.title }}</span>
+                  {% if link.description %}
+                  <span class="drawer-link-desc">{{ link.description }}</span>
+                  {% endif %}
+                </a>
+              </li>
+              {% endfor %}
+            </ul>
+            {% endif %}
           </li>
           {% endfor %}
         </ul>
       </nav>
-      {% endfor %}
+      {% endif %}
 
       {% if drawer_numbers %}
       <section class="drawer-section" aria-label="Key emergency numbers">
