@@ -117,6 +117,14 @@ class DocumentMetadata:
 
 
 @dataclass(frozen=True)
+class SectionLink:
+    """In-page anchor link derived from an H2 heading."""
+
+    anchor: str
+    label: str
+
+
+@dataclass(frozen=True)
 class RenderedDocument:
     """Compiled Markdown document ready for template rendering and indexing."""
 
@@ -127,6 +135,7 @@ class RenderedDocument:
     body_html: str
     plain_text: str
     search_blob: str
+    section_links: tuple[SectionLink, ...] = ()
 
 
 @dataclass(frozen=True)

@@ -32,6 +32,14 @@
     {% endif %}
   </header>
 
+  {% if document.section_links|length >= 5 %}
+  <nav class="jump-nav" aria-label="Jump to section">
+    {% for section in document.section_links %}
+    <a class="jump-link" href="#{{ section.anchor }}">{{ section.label }}</a>
+    {% endfor %}
+  </nav>
+  {% endif %}
+
   <div class="document-body">
     {{ document.body_html | safe }}
   </div>

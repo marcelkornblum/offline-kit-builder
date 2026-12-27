@@ -21,6 +21,7 @@ from offline_kit_builder.models import (
     REQUIRED_CARD_FIELDS,
     RenderedDocument,
     STATIC_ASSET_EXTENSIONS,
+    SectionLink,
     SiteConfigError,
     SiteMode,
     Urgency,
@@ -32,7 +33,7 @@ _HTML_TAG_PATTERN = re.compile(r"<[^>]+>")
 _WHITESPACE_PATTERN = re.compile(r"\s+")
 _LEADING_PHONE_PATTERN = re.compile(r"^((?:0\d{2,4}[\s\d]{5,10})|(?:\d{3}(?:\s+\d{3})?))(.*)$")
 _BOLD_UK_PHONE_PATTERN = re.compile(
-    r"(?<!\[)\*\*(999|112|111|105|101|116 123|0\d{3}\s+\d{4}\s+\d{3}|0\d{3}\s+\d{3}\s+\d{3,4}|0\d{3}\s+\d{2}\s+\d{2}\s+\d{2})\*\*(?!\]\()"
+    r"(?<!\[)\*\*(999|112|111|105|101|85258|116 123|0\d{3,4}\s+\d{3,4}\s+\d{3,4}|0\d{3}\s+\d{2}\s+\d{2}\s+\d{2})\*\*(?!\]\()"
 )
 
 
@@ -360,6 +361,23 @@ def _toc_slugify(value: str, _separator: str) -> str:
     return slugify_name(raw_name=value)
 
 
+_LEADING_STEP_NUMBER_PATTERN = re.compile(r"^\d+\.\s+")
+
+
+def _extract_h2_section_links(toc_tokens: list[dict[str, object]]) -> tuple[SectionLink, ...]:
+    """Extract clean H2 jump-link entries from Python-Markdown TOC tokens."""
+    links: list[SectionLink] = []
+    for token in toc_tokens:
+        if token.get("level") != 2:
+            continue
+        anchor = str(token.get("id") or "").strip()
+        raw_name = str(token.get("name") or "").strip()
+        label = _LEADING_STEP_NUMBER_PATTERN.sub("", raw_name)
+        if anchor and label:
+            links.append(SectionLink(anchor=anchor, label=label))
+    return tuple(links)
+
+
 def _create_markdown_renderer() -> markdown.Markdown:
     """Instantiate a Markdown parser with tables, fenced code, admonitions, and anchors."""
     return markdown.Markdown(
@@ -425,6 +443,8 @@ def build_site(config: BuildConfig) -> BuildResult:
         linked_markdown = linkify_phone_numbers(markdown_text=preprocessed)
         renderer.reset()
         body_html = renderer.convert(linked_markdown)
+        toc_tokens = getattr(renderer, "toc_tokens", [])
+        section_links = _extract_h2_section_links(toc_tokens=toc_tokens)
         plain_text = _extract_plain_text(html_fragment=body_html)
         slug = slug_by_path[path]
         search_parts = [
@@ -448,6 +468,7 @@ def build_site(config: BuildConfig) -> BuildResult:
                 body_html=body_html,
                 plain_text=plain_text,
                 search_blob=search_blob,
+                section_links=section_links,
             )
         )
 
