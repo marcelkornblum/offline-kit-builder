@@ -32,7 +32,7 @@ _HTML_TAG_PATTERN = re.compile(r"<[^>]+>")
 _WHITESPACE_PATTERN = re.compile(r"\s+")
 _LEADING_PHONE_PATTERN = re.compile(r"^((?:0\d{2,4}[\s\d]{5,10})|(?:\d{3}(?:\s+\d{3})?))(.*)$")
 _BOLD_UK_PHONE_PATTERN = re.compile(
-    r"(?<!\[)\*\*(999|112|111|105|101|116 123|0\d{3}\s+\d{3}\s+\d{3,4}|0\d{3}\s+\d{2}\s+\d{2}\s+\d{2})\*\*(?!\]\()"
+    r"(?<!\[)\*\*(999|112|111|105|101|116 123|0\d{3}\s+\d{4}\s+\d{3}|0\d{3}\s+\d{3}\s+\d{3,4}|0\d{3}\s+\d{2}\s+\d{2}\s+\d{2})\*\*(?!\]\()"
 )
 
 
@@ -374,6 +374,7 @@ def _create_markdown_renderer() -> markdown.Markdown:
             "toc": {"slugify": _toc_slugify},
         },
         output_format="html",
+        tab_length=2,
     )
 
 

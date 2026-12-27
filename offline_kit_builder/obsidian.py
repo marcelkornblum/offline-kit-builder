@@ -174,7 +174,7 @@ def _convert_callouts(markdown_text: str) -> str:
             body_line = lines[index][1:]
             if body_line.startswith(" "):
                 body_line = body_line[1:]
-            output.append(f"    {body_line}" if body_line else "")
+            output.append(f"  {body_line}" if body_line else "")
             index += 1
 
         output.append("")

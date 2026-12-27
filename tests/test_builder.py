@@ -37,6 +37,7 @@ def test_build_site_cards_mode_sorts_by_priority_and_renders_zero_js_cards(
     assert "<script" not in bleeding_html
     assert 'href="tel:999"' in bleeding_html
     assert 'class="admonition danger"' in bleeding_html
+    assert '<p class="admonition-title">Act Fast</p>' in bleeding_html
     assert 'href="water-card.html"' in bleeding_html
     assert "CitizenAID" in bleeding_html
 
@@ -115,3 +116,31 @@ def test_build_site_runbook_mode_resolves_obsidian_syntax_and_copies_assets(
     assert 'class="attachment-link"' in shutoffs_html
     assert 'href="local-contacts.html"' in shutoffs_html
     assert 'class="admonition warning"' in shutoffs_html
+
+
+def test_build_site_preserves_nested_lists_with_two_or_three_space_indents(
+    tmp_path: Path,
+    build_config_factory: Callable[..., BuildConfig],
+) -> None:
+    source_dir = tmp_path / "nested"
+    source_dir.mkdir()
+    (source_dir / "steps.md").write_text(
+        """# Steps
+
+1. First step.
+2. Second step with options:
+   - Option A
+   - Option B
+3. Third step:
+  - Sub-item with 2 spaces
+""",
+        encoding="utf-8",
+    )
+    config = build_config_factory(source_dir=source_dir, mode=SiteMode.RUNBOOK)
+    build_site(config=config)
+
+    html_text = (config.output_dir / "cards" / "steps.html").read_text(encoding="utf-8")
+    assert html_text.count("<ul>") == 2
+    assert "<li>Option A</li>" in html_text
+    assert "<li>Sub-item with 2 spaces</li>" in html_text
+    assert "<li>Second step with options:</li>" not in html_text
