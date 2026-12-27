@@ -55,10 +55,13 @@
           <li class="drawer-nav-branch">
             {% if group.href %}
             <a class="drawer-link" href="{{ group.href }}">
-              <span class="drawer-link-title">{{ group.title }}</span>
-              {% if group.description %}
-              <span class="drawer-link-desc">{{ group.description }}</span>
-              {% endif %}
+              <span class="drawer-link-body">
+                <span class="drawer-link-title">{{ group.title }}</span>
+                {% if group.description %}
+                <span class="drawer-link-desc">{{ group.description }}</span>
+                {% endif %}
+              </span>
+              <span class="drawer-chevron" aria-hidden="true">&rsaquo;</span>
             </a>
             {% else %}
             <span class="drawer-heading">{{ group.title }}</span>
@@ -68,10 +71,13 @@
               {% for link in group.links %}
               <li>
                 <a class="{{ 'drawer-sublink' if group.href else 'drawer-link' }}" href="{{ link.href }}">
-                  <span class="drawer-link-title">{{ link.title }}</span>
-                  {% if link.description %}
-                  <span class="drawer-link-desc">{{ link.description }}</span>
-                  {% endif %}
+                  <span class="drawer-link-body">
+                    <span class="drawer-link-title">{{ link.title }}</span>
+                    {% if link.description %}
+                    <span class="drawer-link-desc">{{ link.description }}</span>
+                    {% endif %}
+                  </span>
+                  <span class="drawer-chevron" aria-hidden="true">&rsaquo;</span>
                 </a>
               </li>
               {% endfor %}
