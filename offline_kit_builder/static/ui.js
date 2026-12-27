@@ -8,8 +8,20 @@
     sheets.set(sheet.dataset.sheet, sheet);
   }
 
+  const backgroundRegions = Array.from(
+    document.querySelectorAll(
+      "[data-site-header], main, footer, [data-context-bar], [data-floating-pill]"
+    )
+  );
+
   let activeOverlay = null;
   let lastTrigger = null;
+
+  const setBackgroundInert = (isInert) => {
+    for (const region of backgroundRegions) {
+      region.inert = isInert;
+    }
+  };
 
   const closeOverlays = () => {
     if (drawer) {
@@ -24,6 +36,7 @@
     if (backdrop) {
       backdrop.hidden = true;
     }
+    setBackgroundInert(false);
     document.body.removeAttribute("data-overlay-open");
     activeOverlay = null;
     if (lastTrigger) {
@@ -40,9 +53,13 @@
     lastTrigger = trigger || null;
     activeOverlay = element;
     element.hidden = false;
+    if (element === drawer && drawerOpenBtn) {
+      drawerOpenBtn.setAttribute("aria-expanded", "true");
+    }
     if (backdrop) {
       backdrop.hidden = false;
     }
+    setBackgroundInert(true);
     document.body.setAttribute("data-overlay-open", "true");
     const closeBtn = element.querySelector("[data-overlay-close]");
     if (closeBtn) {
@@ -52,7 +69,6 @@
 
   if (drawerOpenBtn && drawer) {
     drawerOpenBtn.addEventListener("click", () => {
-      drawerOpenBtn.setAttribute("aria-expanded", "true");
       openOverlay(drawer, drawerOpenBtn);
     });
   }
@@ -86,6 +102,7 @@
   const articleBody = document.querySelector("[data-article-body]");
 
   let headerHeight = 66;
+  let contextBarHeight = 64;
   let headerOffset = 0;
   let lastScrollY = Math.max(0, window.scrollY);
 
@@ -96,12 +113,18 @@
   };
 
   const syncHeaderMetrics = () => {
-    if (!siteHeader) {
-      return;
+    if (siteHeader) {
+      headerHeight = siteHeader.offsetHeight || 66;
+      headerOffset = Math.min(headerHeight, Math.max(0, headerOffset));
+      document.documentElement.style.setProperty("--header-height", `${headerHeight}px`);
     }
-    headerHeight = siteHeader.offsetHeight || 66;
-    headerOffset = Math.min(headerHeight, Math.max(0, headerOffset));
-    document.documentElement.style.setProperty("--header-height", `${headerHeight}px`);
+    if (contextBar && !contextBar.hidden) {
+      contextBarHeight = contextBar.offsetHeight || contextBarHeight;
+    }
+    document.documentElement.style.setProperty(
+      "--scroll-clearance",
+      `${headerHeight + contextBarHeight + 16}px`
+    );
     applyHeaderOffset();
   };
 
@@ -131,7 +154,7 @@
       return;
     }
 
-    const threshold = pinnedOffset + contextBar.offsetHeight + 16;
+    const threshold = pinnedOffset + contextBarHeight + 16;
     let currentH2 = "";
     let currentH3 = "";
 
@@ -212,8 +235,10 @@
     let deferredPrompt = null;
 
     if (!isStandalone) {
-      const isIos = /iphone|ipad|ipod/i.test(window.navigator.userAgent);
-      if (isIos) {
+      const isAppleTouch =
+        /iphone|ipad|ipod/i.test(window.navigator.userAgent) ||
+        (window.navigator.platform === "MacIntel" && window.navigator.maxTouchPoints > 1);
+      if (isAppleTouch) {
         installWrap.hidden = false;
       }
 
@@ -231,14 +256,12 @@
       installTrigger.addEventListener("click", async () => {
         if (deferredPrompt) {
           deferredPrompt.prompt();
-          const choice = await deferredPrompt.userChoice;
+          await deferredPrompt.userChoice;
           deferredPrompt = null;
-          if (choice && choice.outcome === "accepted") {
-            installWrap.hidden = true;
-          }
+          installWrap.hidden = true;
           return;
         }
-        if (installHint) {
+        if (isAppleTouch && installHint) {
           installHint.hidden = !installHint.hidden;
         }
       });

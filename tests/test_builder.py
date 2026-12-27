@@ -236,6 +236,45 @@ Leave the building immediately.
     assert '<span class="emergency-button-when">Smell gas or suspected leak</span>' in card_html
 
 
+def test_sw_cache_version_changes_when_card_content_changes_and_unescapes_entities(
+    tmp_path: Path,
+    build_config_factory: Callable[..., BuildConfig],
+) -> None:
+    source_dir = tmp_path / "sw-ver"
+    source_dir.mkdir()
+    card_path = source_dir / "guide.md"
+    card_path.write_text(
+        """---
+title: "Hospital & A&E"
+category: "Medical"
+urgency: "high"
+source_name: "NHS"
+source_url: "https://www.nhs.uk/"
+last_verified: "2026-12-27"
+emergency_numbers:
+  - number: "999"
+    service: "Ambulance"
+---
+
+Go to A&E straight away.
+""",
+        encoding="utf-8",
+    )
+    config = build_config_factory(source_dir=source_dir, mode=SiteMode.CARDS)
+    build_site(config=config)
+    sw_before = (config.output_dir / "sw.js").read_text(encoding="utf-8")
+    portal_html = (config.output_dir / "index.html").read_text(encoding="utf-8")
+    assert 'data-body="go to a&amp;e straight away."' in portal_html
+
+    card_path.write_text(
+        card_path.read_text(encoding="utf-8") + "\nBring your medicines list.\n",
+        encoding="utf-8",
+    )
+    build_site(config=config)
+    sw_after = (config.output_dir / "sw.js").read_text(encoding="utf-8")
+    assert sw_before.splitlines()[0] != sw_after.splitlines()[0]
+
+
 def test_parse_valid_map_categories_accepts_valid_slugs_and_rejects_malformed() -> None:
     assert parse_valid_map_categories(raw_items=None) == frozenset()
     assert parse_valid_map_categories(raw_items=["hospital", "fire_station"]) == frozenset(

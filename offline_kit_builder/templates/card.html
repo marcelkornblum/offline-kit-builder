@@ -5,17 +5,22 @@
 {% block sticky_bar %}
 <div class="context-bar" data-context-bar data-article-title="{{ document.metadata.title }}" hidden>
   <div class="shell">
-    <button class="context-bar-button" type="button" data-scroll-top>
-      <span class="context-bar-parent" data-context-parent hidden></span>
-      <span class="context-bar-current" data-context-current>{{ document.metadata.title }}</span>
+    <button class="context-bar-button" type="button" aria-label="Scroll to top of guide" data-scroll-top>
+      <span class="context-bar-text">
+        <span class="context-bar-parent" data-context-parent hidden></span>
+        <span class="context-bar-current" data-context-current>{{ document.metadata.title }}</span>
+      </span>
+      <span class="context-bar-up" aria-hidden="true">&uarr;</span>
     </button>
   </div>
 </div>
 {% endblock %}
 
 {% block content %}
-<nav class="breadcrumb" aria-label="Breadcrumb">
-  <a class="back-link" href="{{ home_href }}">&larr; All {{ "Topics" if mode == "cards" else "Runbook Notes" }}</a>
+<div class="article-toolbar">
+  <nav class="breadcrumb" aria-label="Breadcrumb">
+    <a class="back-link" href="{{ home_href }}">&larr; All {{ "Topics" if mode == "cards" else "Runbook Notes" }}</a>
+  </nav>
   {% if document.metadata.emergency_contacts or document.map_links %}
   <div class="breadcrumb-actions" role="group" aria-label="Quick actions for this topic">
     {% if document.metadata.emergency_contacts %}
@@ -37,7 +42,7 @@
     {% endif %}
   </div>
   {% endif %}
-</nav>
+</div>
 
 <article class="document-article" data-urgency="{{ document.metadata.urgency.value }}" data-article>
   <header class="document-header" data-article-header>
@@ -117,16 +122,16 @@
   hidden
 >
   <div class="sheet-header">
-    <strong class="sheet-title">Tap to call</strong>
-    <button class="overlay-close" type="button" aria-label="Close call numbers" data-overlay-close>&times;</button>
+    {% set has_non_call = document.metadata.emergency_contacts | selectattr("scheme", "equalto", "sms") | list | length > 0 or document.metadata.emergency_contacts | rejectattr("dial") | list | length > 0 %}
+    <strong class="sheet-title">{{ "Emergency contacts" if has_non_call else "Tap to call" }}</strong>
+    <button class="overlay-close" type="button" aria-label="Close emergency contacts" data-overlay-close>&times;</button>
   </div>
   <ul class="emergency-strip-list">
     {% for contact in document.metadata.emergency_contacts %}
     <li>
       {% if contact.dial %}
       <a class="emergency-button" data-urgency="{{ contact.urgency.value }}" href="{{ contact.scheme }}:{{ contact.dial }}">
-        <strong class="emergency-button-number">{{ contact.display }}</strong>
-        <span class="emergency-button-body">
+        <strong class="emergency-button-number">{{ contact.display }}</strong> <span class="emergency-button-body">
           <strong class="emergency-button-service">{{ contact.service }}</strong>
           {% if contact.when %}
           <span class="emergency-button-when">{{ contact.when }}</span>

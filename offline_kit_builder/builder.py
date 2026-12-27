@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import date, datetime, timezone
 import hashlib
+import html
 import json
 from pathlib import Path
 import re
@@ -553,9 +554,9 @@ def _build_page_lookup(
 
 
 def _extract_plain_text(html_fragment: str) -> str:
-    """Strip HTML tags and collapse whitespace for client-side search indexing."""
+    """Strip HTML tags, unescape entities, and collapse whitespace for search indexing."""
     without_tags = _HTML_TAG_PATTERN.sub(" ", html_fragment)
-    return _WHITESPACE_PATTERN.sub(" ", without_tags).strip()
+    return _WHITESPACE_PATTERN.sub(" ", html.unescape(without_tags)).strip()
 
 
 def _create_jinja_environment(templates_dir: Path) -> Environment:
@@ -619,13 +620,16 @@ def _prepare_output_directory(output_dir: Path) -> None:
         target.mkdir(parents=True, exist_ok=True)
 
 
-def _compute_static_version(static_dir: Path) -> str:
-    """Compute a short deterministic content hash across static assets for cache busting."""
+def _compute_tree_version(root_dir: Path, exclude_names: frozenset[str] = frozenset()) -> str:
+    """Compute a short deterministic content hash across all files under root_dir."""
     digest = hashlib.sha256()
-    for path in sorted(static_dir.rglob("*")):
-        if path.is_file():
-            digest.update(path.relative_to(static_dir).as_posix().encode("utf-8"))
-            digest.update(path.read_bytes())
+    for path in sorted(root_dir.rglob("*")):
+        if not path.is_file():
+            continue
+        if path.name in exclude_names:
+            continue
+        digest.update(path.relative_to(root_dir).as_posix().encode("utf-8"))
+        digest.update(path.read_bytes())
     return digest.hexdigest()[:10]
 
 
@@ -634,13 +638,15 @@ def _write_pwa_files(
     site_title: str,
     site_subtitle: str,
     asset_version: str,
+    cache_version: str,
     document_urls: list[str],
     asset_urls: list[str],
 ) -> None:
     """Write standalone Web App Manifest and offline Service Worker."""
+    short_name = "Emergency" if "emergency" in site_title.lower() else site_title[:12].strip()
     manifest = {
         "name": site_title,
-        "short_name": site_title[:24],
+        "short_name": short_name,
         "description": site_subtitle,
         "start_url": "./index.html",
         "scope": "./",
@@ -652,13 +658,19 @@ def _write_pwa_files(
                 "src": "static/icon-192.png",
                 "sizes": "192x192",
                 "type": "image/png",
-                "purpose": "any maskable",
+                "purpose": "any",
             },
             {
                 "src": "static/icon-512.png",
                 "sizes": "512x512",
                 "type": "image/png",
-                "purpose": "any maskable",
+                "purpose": "any",
+            },
+            {
+                "src": "static/icon-512.png",
+                "sizes": "512x512",
+                "type": "image/png",
+                "purpose": "maskable",
             },
         ],
     }
@@ -679,27 +691,31 @@ def _write_pwa_files(
         *[f"./{url}" for url in document_urls],
         *sorted(asset_urls),
     ]
-    sw_source = f"""const CACHE_NAME = "offline-kit-{asset_version}";
+    sw_source = f"""const CACHE_NAME = "offline-kit-{cache_version}";
 const PRECACHE_URLS = {json.dumps(precache_urls, indent=2)};
 
 self.addEventListener("install", (event) => {{
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS))
+    caches
+      .open(CACHE_NAME)
+      .then((cache) => cache.addAll(PRECACHE_URLS))
+      .then(() => self.skipWaiting())
   );
-  self.skipWaiting();
 }});
 
 self.addEventListener("activate", (event) => {{
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys
-          .filter((key) => key.startsWith("offline-kit-") && key !== CACHE_NAME)
-          .map((key) => caches.delete(key))
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => key.startsWith("offline-kit-") && key !== CACHE_NAME)
+            .map((key) => caches.delete(key))
+        )
       )
-    )
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 }});
 
 self.addEventListener("fetch", (event) => {{
@@ -712,15 +728,30 @@ self.addEventListener("fetch", (event) => {{
     return;
   }}
   event.respondWith(
-    fetch(request)
-      .then((response) => {{
-        if (response.ok) {{
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-        }}
-        return response;
-      }})
-      .catch(() => caches.match(request).then((hit) => hit || caches.match("./index.html")))
+    caches.match(request).then((cached) => {{
+      const networkFetch = fetch(request)
+        .then((response) => {{
+          if (response.ok) {{
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+            return response;
+          }}
+          if (cached) {{
+            return cached;
+          }}
+          return response;
+        }})
+        .catch(() => {{
+          if (cached) {{
+            return cached;
+          }}
+          if (request.mode === "navigate") {{
+            return caches.match("./index.html");
+          }}
+          return new Response("", {{ status: 503, statusText: "Offline" }});
+        }});
+      return cached || networkFetch;
+    }})
   );
 }});
 """
@@ -809,7 +840,7 @@ def build_site(config: BuildConfig) -> BuildResult:
     )
 
     built_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-    asset_version = _compute_static_version(static_dir=config.static_dir)
+    asset_version = _compute_tree_version(root_dir=config.static_dir)
     jinja_env = _create_jinja_environment(templates_dir=config.templates_dir)
 
     card_template = jinja_env.get_template("card.html")
@@ -818,6 +849,7 @@ def build_site(config: BuildConfig) -> BuildResult:
             site_title=config.site_title,
             site_subtitle=config.site_subtitle,
             mode=config.mode.value,
+            is_portal=False,
             document=doc,
             drawer_groups=config.drawer_groups,
             drawer_numbers=config.drawer_numbers,
@@ -834,6 +866,7 @@ def build_site(config: BuildConfig) -> BuildResult:
         site_title=config.site_title,
         site_subtitle=config.site_subtitle,
         mode=config.mode.value,
+        is_portal=True,
         documents=documents,
         drawer_groups=config.drawer_groups,
         drawer_numbers=config.drawer_numbers,
@@ -845,6 +878,10 @@ def build_site(config: BuildConfig) -> BuildResult:
     )
     (config.output_dir / "index.html").write_text(portal_html, encoding="utf-8")
 
+    cache_version = _compute_tree_version(
+        root_dir=config.output_dir,
+        exclude_names=frozenset({"sw.js", "manifest.webmanifest"}),
+    )
     unique_asset_urls = [
         href.replace("../", "./", 1) for href in sorted(set(asset_lookup.values()))
     ]
@@ -853,6 +890,7 @@ def build_site(config: BuildConfig) -> BuildResult:
         site_title=config.site_title,
         site_subtitle=config.site_subtitle,
         asset_version=asset_version,
+        cache_version=cache_version,
         document_urls=[doc.relative_url for doc in documents],
         asset_urls=unique_asset_urls,
     )
