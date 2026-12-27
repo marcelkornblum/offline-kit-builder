@@ -173,7 +173,7 @@
 
   .numbers-primary {
     display: flex;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     gap: var(--space-xs);
   }
 
