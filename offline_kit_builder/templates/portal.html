@@ -39,10 +39,16 @@
         {% if doc.metadata.summary %}
         <p class="card-summary">{{ doc.metadata.summary }}</p>
         {% endif %}
-        {% if doc.metadata.emergency_numbers %}
+        {% if doc.metadata.emergency_contacts %}
         <div class="card-numbers">
-          {% for number in doc.metadata.emergency_numbers %}
-          <span class="card-number">{{ number }}</span>
+          {% for contact in doc.metadata.emergency_contacts %}
+          {% if contact.dial %}
+          <span class="card-number" data-urgency="{{ contact.urgency.value }}">
+            <strong class="card-number-dial">{{ contact.display }}</strong>{% if contact.short_label %}<span class="card-number-label">{{ contact.short_label }}</span>{% endif %}
+          </span>
+          {% else %}
+          <span class="card-number-note">{{ contact.display }}</span>
+          {% endif %}
           {% endfor %}
         </div>
         {% endif %}

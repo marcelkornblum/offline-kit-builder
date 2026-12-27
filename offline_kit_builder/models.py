@@ -95,6 +95,7 @@ class EmergencyContact:
     dial: str
     display: str
     description: str
+    short_label: str = ""
     urgency: Urgency = Urgency.STANDARD
 
 

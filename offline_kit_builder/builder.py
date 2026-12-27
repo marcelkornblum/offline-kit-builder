@@ -49,6 +49,14 @@ def _classify_dial_urgency(dial_digits: str) -> Urgency:
     return Urgency.STANDARD
 
 
+_PAREN_SUFFIX_PATTERN = re.compile(r"\s*\([^)]*\)\s*$")
+
+
+def _build_short_label(description: str) -> str:
+    """Strip trailing parenthetical detail for compact listing-page pills."""
+    return _PAREN_SUFFIX_PATTERN.sub("", description).strip()
+
+
 def parse_emergency_contact(raw_entry: str) -> EmergencyContact:
     """Extract a dialable phone number and description from a frontmatter entry."""
     if "—" in raw_entry:
@@ -62,7 +70,12 @@ def parse_emergency_contact(raw_entry: str) -> EmergencyContact:
     description = description.strip()
     match = _LEADING_PHONE_PATTERN.match(left)
     if match is None:
-        return EmergencyContact(dial="", display=left, description=description)
+        return EmergencyContact(
+            dial="",
+            display=left,
+            description=description,
+            short_label=_build_short_label(description=description),
+        )
 
     number_text = match.group(1).strip()
     remainder = match.group(2).strip()
@@ -72,6 +85,7 @@ def parse_emergency_contact(raw_entry: str) -> EmergencyContact:
         dial=dial_digits,
         display=number_text,
         description=full_description,
+        short_label=_build_short_label(description=full_description),
         urgency=_classify_dial_urgency(dial_digits=dial_digits),
     )
 
