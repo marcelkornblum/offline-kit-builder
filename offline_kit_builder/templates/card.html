@@ -2,33 +2,52 @@
 
 {% block page_title %}{{ document.metadata.title }} — {{ site_title }}{% endblock %}
 
+{% block sticky_bar %}
+<div class="context-bar" data-context-bar hidden>
+  <div class="shell">
+    <button class="context-bar-button" type="button" data-scroll-top>
+      <span class="context-bar-title">{{ document.metadata.title }}</span>
+      <span class="context-bar-sep" aria-hidden="true">&rsaquo;</span>
+      <span class="context-bar-section" data-context-section></span>
+    </button>
+  </div>
+</div>
+{% endblock %}
+
 {% block content %}
 <nav class="breadcrumb" aria-label="Breadcrumb">
   <a class="back-link" href="{{ home_href }}">&larr; All {{ "Topics" if mode == "cards" else "Runbook Notes" }}</a>
 </nav>
 
-<article class="document-article" data-urgency="{{ document.metadata.urgency.value }}">
-  <header class="document-header">
+<article class="document-article" data-urgency="{{ document.metadata.urgency.value }}" data-article>
+  <header class="document-header" data-article-header>
     <h1>{{ document.metadata.title }}</h1>
     {% if document.metadata.summary %}
     <p class="document-summary">{{ document.metadata.summary }}</p>
     {% endif %}
-    {% if document.metadata.emergency_contacts %}
-    <aside class="emergency-strip" aria-label="Key emergency numbers">
-      <ul class="emergency-strip-list">
-        {% for contact in document.metadata.emergency_contacts %}
-        <li>
-          {% if contact.dial %}
-          <a class="emergency-button" data-urgency="{{ contact.urgency.value }}" href="{{ contact.scheme }}:{{ contact.dial }}">
-            <strong class="emergency-button-number">{{ contact.display }}</strong>{% if contact.description %}<span class="emergency-button-desc">{{ contact.description }}</span>{% endif %}
-          </a>
-          {% else %}
-          <span class="emergency-note">{{ contact.display }}{% if contact.description %} — {{ contact.description }}{% endif %}</span>
-          {% endif %}
-        </li>
-        {% endfor %}
-      </ul>
-    </aside>
+
+    {% if document.metadata.emergency_contacts or document.map_links %}
+    <div class="action-pill-inline" data-top-action-pill>
+      <div class="segmented-pill" role="group" aria-label="Quick actions for this topic">
+        {% if document.metadata.emergency_contacts %}
+        <button class="pill-segment" type="button" data-sheet-open="call">
+          <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>Call</span>
+        </button>
+        {% endif %}
+        {% if document.map_links %}
+        <button class="pill-segment" type="button" data-sheet-open="nearby">
+          <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="12" cy="10" r="3" fill="none" stroke="currentColor" stroke-width="2"/>
+          </svg>
+          <span>Nearby</span>
+        </button>
+        {% endif %}
+      </div>
+    </div>
     {% endif %}
   </header>
 
@@ -40,7 +59,7 @@
   </nav>
   {% endif %}
 
-  <div class="document-body">
+  <div class="document-body" data-article-body>
     {{ document.body_html | safe }}
   </div>
 
@@ -65,4 +84,92 @@
   </footer>
   {% endif %}
 </article>
+{% endblock %}
+
+{% block overlays %}
+{% if document.metadata.emergency_contacts or document.map_links %}
+<div class="floating-pill-wrap" data-floating-pill hidden>
+  <div class="segmented-pill" data-floating="true" role="group" aria-label="Quick actions for this topic">
+    {% if document.metadata.emergency_contacts %}
+    <button class="pill-segment" type="button" data-sheet-open="call">
+      <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span>Call</span>
+    </button>
+    {% endif %}
+    {% if document.map_links %}
+    <button class="pill-segment" type="button" data-sheet-open="nearby">
+      <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="12" cy="10" r="3" fill="none" stroke="currentColor" stroke-width="2"/>
+      </svg>
+      <span>Nearby</span>
+    </button>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+{% if document.metadata.emergency_contacts %}
+<section
+  class="bottom-sheet"
+  role="dialog"
+  aria-modal="true"
+  aria-label="Key numbers for {{ document.metadata.title }}"
+  data-sheet="call"
+  hidden
+>
+  <div class="sheet-header">
+    <strong class="sheet-title">Tap to call</strong>
+    <button class="overlay-close" type="button" aria-label="Close call numbers" data-overlay-close>&times;</button>
+  </div>
+  <ul class="emergency-strip-list">
+    {% for contact in document.metadata.emergency_contacts %}
+    <li>
+      {% if contact.dial %}
+      <a class="emergency-button" data-urgency="{{ contact.urgency.value }}" href="{{ contact.scheme }}:{{ contact.dial }}">
+        <strong class="emergency-button-number">{{ contact.display }}</strong>{% if contact.description %}<span class="emergency-button-desc">{{ contact.description }}</span>{% endif %}
+      </a>
+      {% else %}
+      <span class="emergency-note">{{ contact.display }}{% if contact.description %} — {{ contact.description }}{% endif %}</span>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if document.map_links %}
+<section
+  class="bottom-sheet"
+  role="dialog"
+  aria-modal="true"
+  aria-label="Nearby places on Offline Map"
+  data-sheet="nearby"
+  hidden
+>
+  <div class="sheet-header">
+    <strong class="sheet-title">Nearby on Offline Map</strong>
+    <button class="overlay-close" type="button" aria-label="Close nearby places" data-overlay-close>&times;</button>
+  </div>
+  <div class="sheet-map-list">
+    {% if document.map_links|length > 1 %}
+    <a class="sheet-map-primary" href="{{ document.map_all_href }}">
+      Show all relevant places on Offline Map
+    </a>
+    {% endif %}
+    <ul class="sheet-map-links">
+      {% for link in document.map_links %}
+      <li>
+        <a class="sheet-map-link" href="{{ link.href }}">
+          <span>{{ link.label }}</span>
+          <span aria-hidden="true">&rarr;</span>
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+</section>
+{% endif %}
 {% endblock %}

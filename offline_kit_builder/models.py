@@ -115,6 +115,24 @@ class DocumentMetadata:
     emergency_contacts: tuple[EmergencyContact, ...]
     summary: str
     keywords: tuple[str, ...]
+    map_categories: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class DrawerGroup:
+    """Titled group of navigation links inside the global slide-over drawer."""
+
+    title: str
+    links: tuple[NavTile, ...]
+
+
+@dataclass(frozen=True)
+class MapCategoryLink:
+    """Filtered Offline Map link derived from a card's map_categories frontmatter."""
+
+    slug: str
+    label: str
+    href: str
 
 
 @dataclass(frozen=True)
@@ -137,6 +155,8 @@ class RenderedDocument:
     plain_text: str
     search_blob: str
     section_links: tuple[SectionLink, ...] = ()
+    map_links: tuple[MapCategoryLink, ...] = ()
+    map_all_href: str = ""
 
 
 @dataclass(frozen=True)
@@ -148,11 +168,12 @@ class BuildConfig:
     mode: SiteMode
     site_title: str
     site_subtitle: str
-    nav_tiles: tuple[NavTile, ...]
-    primary_numbers: tuple[HeaderNumber, ...]
-    extra_numbers: tuple[HeaderNumber, ...]
+    drawer_groups: tuple[DrawerGroup, ...]
+    drawer_numbers: tuple[HeaderNumber, ...]
     templates_dir: Path
     static_dir: Path
+    valid_map_categories: frozenset[str] = frozenset()
+    map_base_href: str = "/maps/"
 
 
 @dataclass(frozen=True)

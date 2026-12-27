@@ -5,11 +5,20 @@ from collections.abc import Callable
 from pathlib import Path
 import pytest
 
-from offline_kit_builder.builder import build_site
-from offline_kit_builder.models import BuildConfig, FrontmatterError, SiteMode
+from offline_kit_builder.builder import (
+    build_site,
+    parse_document_metadata,
+    parse_valid_map_categories,
+)
+from offline_kit_builder.models import (
+    BuildConfig,
+    FrontmatterError,
+    SiteConfigError,
+    SiteMode,
+)
 
 
-def test_build_site_cards_mode_sorts_by_priority_and_renders_zero_js_cards(
+def test_build_site_cards_mode_sorts_by_priority_and_renders_drawer_and_sheets(
     sample_cards_dir: Path,
     build_config_factory: Callable[..., BuildConfig],
 ) -> None:
@@ -21,7 +30,10 @@ def test_build_site_cards_mode_sorts_by_priority_and_renders_zero_js_cards(
 
     portal_html = (config.output_dir / "index.html").read_text(encoding="utf-8")
     assert "portal.js" in portal_html
-    assert "reference.example.test" in portal_html
+    assert "ui.js" in portal_html
+    assert "data-drawer" in portal_html
+    assert "Offline Map" in portal_html
+    assert "reference.example.test/wikipedia" in portal_html
     assert 'href="/maps/"' in portal_html
     assert 'href="tel:999"' in portal_html
     assert 'href="tel:0800111999"' in portal_html
@@ -34,7 +46,13 @@ def test_build_site_cards_mode_sorts_by_priority_and_renders_zero_js_cards(
     assert 'href="cards/bleeding.html"' in portal_html
 
     bleeding_html = (config.output_dir / "cards" / "bleeding.html").read_text(encoding="utf-8")
-    assert "<script" not in bleeding_html
+    assert "ui.js" in bleeding_html
+    assert "portal.js" not in bleeding_html
+    assert "data-context-bar" in bleeding_html
+    assert "data-top-action-pill" in bleeding_html
+    assert "data-floating-pill" in bleeding_html
+    assert 'data-sheet="call"' in bleeding_html
+    assert 'data-sheet="nearby"' not in bleeding_html
     assert 'href="tel:999"' in bleeding_html
     assert 'class="admonition danger"' in bleeding_html
     assert '<p class="admonition-title">Act Fast</p>' in bleeding_html
@@ -42,7 +60,7 @@ def test_build_site_cards_mode_sorts_by_priority_and_renders_zero_js_cards(
     assert "CitizenAID" in bleeding_html
 
     water_html = (config.output_dir / "cards" / "water-card.html").read_text(encoding="utf-8")
-    assert "<script" not in water_html
+    assert "portal.js" not in water_html
     assert "<table>" in water_html
 
 
@@ -108,7 +126,7 @@ def test_build_site_runbook_mode_resolves_obsidian_syntax_and_copies_assets(
     assert (config.output_dir / "assets" / "attachments" / "boiler-manual.pdf").is_file()
 
     shutoffs_html = (config.output_dir / "cards" / "shutoffs.html").read_text(encoding="utf-8")
-    assert "<script" not in shutoffs_html
+    assert "portal.js" not in shutoffs_html
     assert 'href="tel:0800111999"' in shutoffs_html
     assert 'alt="Under-sink water stopcock"' in shutoffs_html
     assert 'src="../assets/attachments/stopcock.jpg"' in shutoffs_html
@@ -175,3 +193,112 @@ Text SHOUT to **85258** if you cannot speak aloud.
     assert 'href="sms:85258"' in html_text
     assert '<strong class="emergency-button-number">85258</strong>' in html_text
     assert 'href="tel:852"' not in html_text
+
+
+def test_parse_valid_map_categories_accepts_valid_slugs_and_rejects_malformed() -> None:
+    assert parse_valid_map_categories(raw_items=None) == frozenset()
+    assert parse_valid_map_categories(raw_items=["hospital", "fire_station"]) == frozenset(
+        {"hospital", "fire_station"}
+    )
+
+    with pytest.raises(SiteConfigError, match="must be a list"):
+        parse_valid_map_categories(raw_items="hospital")
+
+    with pytest.raises(SiteConfigError, match="Invalid map category slug"):
+        parse_valid_map_categories(raw_items=["bad-slug"])
+
+
+def test_map_categories_parses_valid_slugs_and_renders_nearby_links(
+    tmp_path: Path,
+    build_config_factory: Callable[..., BuildConfig],
+) -> None:
+    source_dir = tmp_path / "map-cats"
+    source_dir.mkdir()
+    card_path = source_dir / "first-aid.md"
+    card_path.write_text(
+        """---
+title: "First Aid"
+category: "Medical"
+urgency: "critical"
+source_name: "NHS"
+source_url: "https://www.nhs.uk/"
+last_verified: "2026-12-27"
+emergency_numbers:
+  - "999 — Ambulance"
+map_categories:
+  - hospital
+  - aed
+---
+
+Start CPR immediately.
+""",
+        encoding="utf-8",
+    )
+    allowed = frozenset({"hospital", "aed", "pharmacy"})
+    metadata = parse_document_metadata(
+        frontmatter={
+            "title": "First Aid",
+            "category": "Medical",
+            "urgency": "critical",
+            "source_name": "NHS",
+            "source_url": "https://www.nhs.uk/",
+            "last_verified": "2026-12-27",
+            "emergency_numbers": ["999 — Ambulance"],
+            "map_categories": ["hospital", "aed"],
+        },
+        source_path=card_path,
+        mode=SiteMode.CARDS,
+        valid_map_categories=allowed,
+    )
+    assert metadata.map_categories == ("hospital", "aed")
+
+    config = build_config_factory(
+        source_dir=source_dir,
+        mode=SiteMode.CARDS,
+        valid_map_categories=allowed,
+    )
+    build_site(config=config)
+    html_text = (config.output_dir / "cards" / "first-aid.html").read_text(encoding="utf-8")
+    assert 'data-sheet="nearby"' in html_text
+    assert 'href="/maps/?categories=hospital"' in html_text
+    assert 'href="/maps/?categories=aed"' in html_text
+    assert 'href="/maps/?categories=hospital,aed"' in html_text
+
+
+def test_build_site_rejects_unknown_duplicate_and_malformed_map_categories(
+    tmp_path: Path,
+    build_config_factory: Callable[..., BuildConfig],
+) -> None:
+    allowed = frozenset({"hospital", "aed"})
+    cases = [
+        ("unknown.md", "map_categories:\n  - helipad\n", "unknown map_categories entry 'helipad'"),
+        ("dup.md", "map_categories:\n  - aed\n  - aed\n", "duplicate map_categories entry 'aed'"),
+        ("scalar.md", "map_categories: hospital\n", "map_categories must be a list"),
+        ("badslug.md", "map_categories:\n  - Bad Slug\n", "invalid map_categories slug"),
+    ]
+    for filename, snippet, expected_error in cases:
+        case_dir = tmp_path / filename.replace(".md", "")
+        case_dir.mkdir()
+        (case_dir / filename).write_text(
+            f"""---
+title: "Test Card"
+category: "Medical"
+urgency: "high"
+source_name: "NHS"
+source_url: "https://www.nhs.uk/"
+last_verified: "2026-12-27"
+emergency_numbers:
+  - "999"
+{snippet}---
+
+Body.
+""",
+            encoding="utf-8",
+        )
+        config = build_config_factory(
+            source_dir=case_dir,
+            mode=SiteMode.CARDS,
+            valid_map_categories=allowed,
+        )
+        with pytest.raises(FrontmatterError, match=expected_error):
+            build_site(config=config)

@@ -13,8 +13,9 @@ if str(PACKAGE_ROOT) not in sys.path:
 from offline_kit_builder.builder import (
     build_site,
     load_site_yaml,
+    parse_drawer_groups,
     parse_header_numbers,
-    parse_nav_tiles,
+    parse_valid_map_categories,
 )
 from offline_kit_builder.models import BuildConfig, SiteMode
 
@@ -48,7 +49,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--config",
         type=Path,
         default=None,
-        help="Optional YAML file defining site_title, site_subtitle, nav_tiles, primary_numbers, and extra_numbers.",
+        help="Optional YAML file defining site_title, site_subtitle, drawer_groups, and drawer_numbers.",
     )
     parser.add_argument(
         "--title",
@@ -71,9 +72,9 @@ def main(argv: list[str] | None = None) -> int:
     mode = SiteMode(args.mode)
     site_yaml = load_site_yaml(config_path=args.config.resolve()) if args.config else {}
 
-    default_title = "Offline Emergency Kit" if mode is SiteMode.CARDS else "Household Runbook"
+    default_title = "Emergency Information" if mode is SiteMode.CARDS else "Household Runbook"
     default_subtitle = (
-        "Offline emergency action cards."
+        "Step-by-step guidance for medical, home, and weather emergencies."
         if mode is SiteMode.CARDS
         else "Local household notes, shutoffs, and manuals."
     )
@@ -84,17 +85,17 @@ def main(argv: list[str] | None = None) -> int:
         mode=mode,
         site_title=args.title or str(site_yaml.get("site_title") or default_title),
         site_subtitle=args.subtitle or str(site_yaml.get("site_subtitle") or default_subtitle),
-        nav_tiles=parse_nav_tiles(raw_items=site_yaml.get("nav_tiles")),
-        primary_numbers=parse_header_numbers(
-            raw_items=site_yaml.get("primary_numbers"),
-            field_name="primary_numbers",
-        ),
-        extra_numbers=parse_header_numbers(
-            raw_items=site_yaml.get("extra_numbers"),
-            field_name="extra_numbers",
+        drawer_groups=parse_drawer_groups(raw_items=site_yaml.get("drawer_groups")),
+        drawer_numbers=parse_header_numbers(
+            raw_items=site_yaml.get("drawer_numbers"),
+            field_name="drawer_numbers",
         ),
         templates_dir=MODULE_DIR / "templates",
         static_dir=MODULE_DIR / "static",
+        valid_map_categories=parse_valid_map_categories(
+            raw_items=site_yaml.get("valid_map_categories")
+        ),
+        map_base_href=str(site_yaml.get("map_base_href") or "/maps/").strip(),
     )
     result = build_site(config=config)
     print(

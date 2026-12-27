@@ -14,9 +14,11 @@ from offline_kit_builder.models import (
     BuildConfig,
     BuildResult,
     DocumentMetadata,
+    DrawerGroup,
     EmergencyContact,
     FrontmatterError,
     HeaderNumber,
+    MapCategoryLink,
     NavTile,
     REQUIRED_CARD_FIELDS,
     RenderedDocument,
@@ -29,6 +31,7 @@ from offline_kit_builder.models import (
 from offline_kit_builder.obsidian import preprocess_obsidian_markdown, slugify_name
 
 _FRONTMATTER_PATTERN = re.compile(r"\A---\s*\n(.*?)\n---\s*(?:\n|\Z)", re.DOTALL)
+_MAP_CATEGORY_SLUG_PATTERN = re.compile(r"^[a-z0-9_]+$")
 _HTML_TAG_PATTERN = re.compile(r"<[^>]+>")
 _WHITESPACE_PATTERN = re.compile(r"\s+")
 _LEADING_PHONE_PATTERN = re.compile(
@@ -120,6 +123,64 @@ def load_site_yaml(config_path: Path) -> dict[str, object]:
     return parsed
 
 
+_MAP_CATEGORY_LABELS: dict[str, str] = {
+    "aed": "Defibrillators (AED)",
+    "atm": "Cash Machines (ATMs)",
+    "community_hub": "Community Hubs & Warm Spaces",
+    "drinking_water": "Drinking Water Taps",
+    "fire_station": "Fire Stations",
+    "fuel": "Petrol Stations",
+    "gp": "GP Surgeries",
+    "hardware_diy": "Hardware & DIY Shops",
+    "hospital": "Hospitals & A&E",
+    "pharmacy": "Pharmacies",
+    "place_of_worship": "Places of Worship",
+    "police": "Police Stations",
+    "post_office": "Post Offices",
+    "shelter": "Shelters & Rest Centres",
+    "supermarket": "Supermarkets",
+    "toilets": "Public Toilets",
+    "train_station": "Train Stations",
+    "vet": "Vets",
+    "water_source": "Water Sources",
+}
+
+
+def build_map_links(
+    categories: tuple[str, ...],
+    map_base_href: str,
+) -> tuple[tuple[MapCategoryLink, ...], str]:
+    """Build per-category and combined filtered Offline Map links from map_categories."""
+    if not categories:
+        return (), ""
+    links = tuple(
+        MapCategoryLink(
+            slug=slug,
+            label=_MAP_CATEGORY_LABELS.get(slug, slug.replace("_", " ").title()),
+            href=f"{map_base_href}?categories={slug}",
+        )
+        for slug in categories
+    )
+    all_href = f"{map_base_href}?categories={','.join(categories)}"
+    return links, all_href
+
+
+def parse_drawer_groups(raw_items: object) -> tuple[DrawerGroup, ...]:
+    """Parse grouped navigation link sections for the global drawer from site YAML."""
+    if raw_items is None:
+        return ()
+    if not isinstance(raw_items, list):
+        raise SiteConfigError("drawer_groups must be a list of mappings.")
+    groups: list[DrawerGroup] = []
+    for item in raw_items:
+        if not isinstance(item, dict) or "title" not in item or "links" not in item:
+            raise SiteConfigError("Each drawer_groups entry requires 'title' and 'links'.")
+        title = str(item["title"]).strip()
+        links = parse_nav_tiles(raw_items=item["links"])
+        groups.append(DrawerGroup(title=title, links=links))
+    return tuple(groups)
+
+
 def parse_nav_tiles(raw_items: object) -> tuple[NavTile, ...]:
     """Parse header navigation link definitions from site YAML."""
     if raw_items is None:
@@ -167,6 +228,65 @@ def parse_header_numbers(raw_items: object, field_name: str) -> tuple[HeaderNumb
     return tuple(numbers)
 
 
+def parse_valid_map_categories(raw_items: object) -> frozenset[str]:
+    """Parse the allow-list of canonical map category slugs from site YAML."""
+    if raw_items is None:
+        return frozenset()
+    if not isinstance(raw_items, list):
+        raise SiteConfigError("valid_map_categories must be a list of category slugs.")
+    categories: set[str] = set()
+    for item in raw_items:
+        if not isinstance(item, str):
+            raise SiteConfigError(
+                f"valid_map_categories entries must be strings (got {item!r})."
+            )
+        slug = item.strip()
+        if not _MAP_CATEGORY_SLUG_PATTERN.match(slug):
+            raise SiteConfigError(
+                f"Invalid map category slug '{slug}' in valid_map_categories."
+            )
+        categories.add(slug)
+    return frozenset(categories)
+
+
+def _parse_map_categories(
+    raw_value: object,
+    source_path: Path,
+    valid_categories: frozenset[str],
+) -> tuple[str, ...]:
+    """Validate optional map_categories frontmatter slugs against the site allow-list."""
+    if raw_value is None:
+        return ()
+    if not isinstance(raw_value, list):
+        raise FrontmatterError(
+            f"{source_path.name}: map_categories must be a list of category slugs."
+        )
+    parsed: list[str] = []
+    seen: set[str] = set()
+    for entry in raw_value:
+        if not isinstance(entry, str) or not entry.strip():
+            raise FrontmatterError(
+                f"{source_path.name}: map_categories entries must be non-empty strings (got {entry!r})."
+            )
+        slug = entry.strip()
+        if not _MAP_CATEGORY_SLUG_PATTERN.match(slug):
+            raise FrontmatterError(
+                f"{source_path.name}: invalid map_categories slug '{slug}'."
+            )
+        if slug in seen:
+            raise FrontmatterError(
+                f"{source_path.name}: duplicate map_categories entry '{slug}'."
+            )
+        if valid_categories and slug not in valid_categories:
+            allowed = ", ".join(sorted(valid_categories))
+            raise FrontmatterError(
+                f"{source_path.name}: unknown map_categories entry '{slug}' (expected one of: {allowed})"
+            )
+        seen.add(slug)
+        parsed.append(slug)
+    return tuple(parsed)
+
+
 def split_frontmatter(raw_text: str) -> tuple[dict[str, object], str]:
     """Extract optional YAML frontmatter and return it alongside the Markdown body."""
     match = _FRONTMATTER_PATTERN.match(raw_text)
@@ -211,6 +331,7 @@ def parse_document_metadata(
     frontmatter: dict[str, object],
     source_path: Path,
     mode: SiteMode,
+    valid_map_categories: frozenset[str] = frozenset(),
 ) -> DocumentMetadata:
     """Validate and coerce raw YAML frontmatter according to the active build mode."""
     if mode is SiteMode.CARDS:
@@ -263,6 +384,11 @@ def parse_document_metadata(
         raw_value=frontmatter.get("keywords"),
         field_name="keywords",
     )
+    map_categories = _parse_map_categories(
+        raw_value=frontmatter.get("map_categories"),
+        source_path=source_path,
+        valid_categories=valid_map_categories,
+    )
 
     return DocumentMetadata(
         title=raw_title,
@@ -276,6 +402,7 @@ def parse_document_metadata(
         emergency_contacts=emergency_contacts,
         summary=summary,
         keywords=keywords,
+        map_categories=map_categories,
     )
 
 
@@ -439,6 +566,7 @@ def build_site(config: BuildConfig) -> BuildResult:
             frontmatter=frontmatter,
             source_path=path,
             mode=config.mode,
+            valid_map_categories=config.valid_map_categories,
         )
         preprocessed = preprocess_obsidian_markdown(
             markdown_text=body_markdown,
@@ -450,6 +578,10 @@ def build_site(config: BuildConfig) -> BuildResult:
         body_html = renderer.convert(linked_markdown)
         toc_tokens = getattr(renderer, "toc_tokens", [])
         section_links = _extract_h2_section_links(toc_tokens=toc_tokens)
+        map_links, map_all_href = build_map_links(
+            categories=metadata.map_categories,
+            map_base_href=config.map_base_href,
+        )
         plain_text = _extract_plain_text(html_fragment=body_html)
         slug = slug_by_path[path]
         search_parts = [
@@ -474,6 +606,8 @@ def build_site(config: BuildConfig) -> BuildResult:
                 plain_text=plain_text,
                 search_blob=search_blob,
                 section_links=section_links,
+                map_links=map_links,
+                map_all_href=map_all_href,
             )
         )
 
@@ -495,9 +629,8 @@ def build_site(config: BuildConfig) -> BuildResult:
             site_subtitle=config.site_subtitle,
             mode=config.mode.value,
             document=doc,
-            nav_tiles=config.nav_tiles,
-            primary_numbers=config.primary_numbers,
-            extra_numbers=config.extra_numbers,
+            drawer_groups=config.drawer_groups,
+            drawer_numbers=config.drawer_numbers,
             built_at=built_at,
             asset_prefix="../static",
             home_href="../index.html",
@@ -510,9 +643,8 @@ def build_site(config: BuildConfig) -> BuildResult:
         site_subtitle=config.site_subtitle,
         mode=config.mode.value,
         documents=documents,
-        nav_tiles=config.nav_tiles,
-        primary_numbers=config.primary_numbers,
-        extra_numbers=config.extra_numbers,
+        drawer_groups=config.drawer_groups,
+        drawer_numbers=config.drawer_numbers,
         built_at=built_at,
         asset_prefix="static",
         home_href="index.html",

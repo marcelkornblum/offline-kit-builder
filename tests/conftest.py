@@ -6,33 +6,47 @@ from functools import partial
 from pathlib import Path
 import pytest
 
-from offline_kit_builder.models import BuildConfig, HeaderNumber, NavTile, SiteMode, Urgency
+from offline_kit_builder.models import (
+    BuildConfig,
+    DrawerGroup,
+    HeaderNumber,
+    NavTile,
+    SiteMode,
+    Urgency,
+)
 
 PACKAGE_DIR = Path(__file__).resolve().parents[1] / "offline_kit_builder"
 
-SAMPLE_NAV_TILES: tuple[NavTile, ...] = (
-    NavTile(
-        title="Library",
-        description="Offline reference library",
-        href="https://reference.example.test",
-        variant="library",
-        external=True,
+SAMPLE_DRAWER_GROUPS: tuple[DrawerGroup, ...] = (
+    DrawerGroup(
+        title="Offline Map",
+        links=(
+            NavTile(
+                title="Offline Map",
+                description="Maps and local services without signal",
+                href="/maps/",
+                variant="maps",
+            ),
+        ),
     ),
-    NavTile(
-        title="Maps",
-        description="Offline maps",
-        href="/maps/",
-        variant="maps",
+    DrawerGroup(
+        title="Reference Library",
+        links=(
+            NavTile(
+                title="Wikipedia",
+                description="Offline encyclopaedia",
+                href="https://reference.example.test/wikipedia",
+                variant="library",
+                external=True,
+            ),
+        ),
     ),
 )
 
-SAMPLE_PRIMARY_NUMBERS: tuple[HeaderNumber, ...] = (
+SAMPLE_DRAWER_NUMBERS: tuple[HeaderNumber, ...] = (
     HeaderNumber(label="999 Emergency", dial="999", urgency=Urgency.CRITICAL),
     HeaderNumber(label="111 NHS", dial="111", urgency=Urgency.HIGH),
     HeaderNumber(label="105 Power", dial="105", urgency=Urgency.STANDARD),
-)
-
-SAMPLE_EXTRA_NUMBERS: tuple[HeaderNumber, ...] = (
     HeaderNumber(label="0800 111 999 Gas", dial="0800111999", urgency=Urgency.CRITICAL),
     HeaderNumber(label="101 Police", dial="101", urgency=Urgency.STANDARD),
 )
@@ -42,6 +56,7 @@ def _create_build_config(
     tmp_path: Path,
     source_dir: Path,
     mode: SiteMode,
+    valid_map_categories: frozenset[str] = frozenset(),
 ) -> BuildConfig:
     """Build a test BuildConfig targeting a subdirectory of tmp_path."""
     output_dir = tmp_path / f"out-{mode.value}"
@@ -51,11 +66,11 @@ def _create_build_config(
         mode=mode,
         site_title="Test Site",
         site_subtitle="Test Subtitle",
-        nav_tiles=SAMPLE_NAV_TILES if mode is SiteMode.CARDS else (),
-        primary_numbers=SAMPLE_PRIMARY_NUMBERS if mode is SiteMode.CARDS else (),
-        extra_numbers=SAMPLE_EXTRA_NUMBERS if mode is SiteMode.CARDS else (),
+        drawer_groups=SAMPLE_DRAWER_GROUPS if mode is SiteMode.CARDS else (),
+        drawer_numbers=SAMPLE_DRAWER_NUMBERS if mode is SiteMode.CARDS else (),
         templates_dir=PACKAGE_DIR / "templates",
         static_dir=PACKAGE_DIR / "static",
+        valid_map_categories=valid_map_categories,
     )
 
 

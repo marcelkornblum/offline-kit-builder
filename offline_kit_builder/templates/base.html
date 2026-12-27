@@ -13,40 +13,78 @@
         <a class="brand" href="{{ home_href }}">
           <span class="brand-title">{{ site_title }}</span>
         </a>
-        {% if nav_tiles %}
-        <nav class="header-nav" aria-label="Offline services">
-          {% for tile in nav_tiles %}
-          <a class="header-nav-link" data-variant="{{ tile.variant }}" href="{{ tile.href }}" title="{{ tile.description }}">
-            {{ tile.title }}
-          </a>
-          {% endfor %}
-        </nav>
+        {% if drawer_groups or drawer_numbers %}
+        <button
+          class="menu-trigger"
+          type="button"
+          aria-expanded="false"
+          aria-controls="site-drawer"
+          data-drawer-open
+        >
+          <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+          </svg>
+          <span>Menu</span>
+        </button>
         {% endif %}
       </div>
-
-      {% if primary_numbers or extra_numbers %}
-      <div class="numbers-bar" aria-label="Emergency numbers">
-        {% if primary_numbers %}
-        <div class="numbers-primary">
-          {% for item in primary_numbers %}
-          <a class="number-pill" data-urgency="{{ item.urgency.value }}" href="tel:{{ item.dial }}">{{ item.label }}</a>
-          {% endfor %}
-        </div>
-        {% endif %}
-        {% if extra_numbers %}
-        <details class="numbers-accordion">
-          <summary class="numbers-toggle" aria-label="More emergency numbers" title="More emergency numbers"></summary>
-          <div class="numbers-expanded">
-            {% for item in extra_numbers %}
-            <a class="number-pill" data-urgency="{{ item.urgency.value }}" href="tel:{{ item.dial }}">{{ item.label }}</a>
-            {% endfor %}
-          </div>
-        </details>
-        {% endif %}
-      </div>
-      {% endif %}
     </div>
   </header>
+
+  {% if drawer_groups or drawer_numbers %}
+  <div class="overlay-backdrop" data-backdrop hidden></div>
+  <aside
+    id="site-drawer"
+    class="site-drawer"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Site navigation and emergency numbers"
+    data-drawer
+    hidden
+  >
+    <div class="drawer-header">
+      <strong class="drawer-title">{{ site_title }}</strong>
+      <button class="overlay-close" type="button" aria-label="Close menu" data-overlay-close>&times;</button>
+    </div>
+
+    <div class="drawer-body">
+      {% for group in drawer_groups %}
+      <nav class="drawer-section" aria-label="{{ group.title }}">
+        <h2 class="drawer-heading">{{ group.title }}</h2>
+        <ul class="drawer-link-list">
+          {% for link in group.links %}
+          <li>
+            <a class="drawer-link" data-variant="{{ link.variant }}" href="{{ link.href }}">
+              <span class="drawer-link-title">{{ link.title }}</span>
+              {% if link.description %}
+              <span class="drawer-link-desc">{{ link.description }}</span>
+              {% endif %}
+            </a>
+          </li>
+          {% endfor %}
+        </ul>
+      </nav>
+      {% endfor %}
+
+      {% if drawer_numbers %}
+      <section class="drawer-section" aria-label="Key emergency numbers">
+        <h2 class="drawer-heading">Key Numbers (tap to call)</h2>
+        <ul class="drawer-number-list">
+          {% for item in drawer_numbers %}
+          <li>
+            <a class="drawer-number" data-urgency="{{ item.urgency.value }}" href="tel:{{ item.dial }}">
+              {{ item.label }}
+            </a>
+          </li>
+          {% endfor %}
+        </ul>
+      </section>
+      {% endif %}
+    </div>
+  </aside>
+  {% endif %}
+
+  {% block sticky_bar %}{% endblock %}
 
   <main class="shell">
     {% block content %}{% endblock %}
@@ -58,6 +96,9 @@
     </div>
   </footer>
 
+  {% block overlays %}{% endblock %}
+
+  <script src="{{ asset_prefix }}/ui.js" defer></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>
