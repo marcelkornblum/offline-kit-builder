@@ -15,16 +15,12 @@
     {% endif %}
     {% if document.metadata.emergency_contacts %}
     <aside class="emergency-strip" aria-label="Key emergency numbers">
-      <strong class="emergency-strip-label">Tap to call:</strong>
       <ul class="emergency-strip-list">
         {% for contact in document.metadata.emergency_contacts %}
         <li>
           {% if contact.dial %}
           <a class="emergency-button" href="tel:{{ contact.dial }}">
-            <span class="emergency-button-number">{{ contact.display }}</span>
-            {% if contact.description %}
-            <span class="emergency-button-desc">{{ contact.description }}</span>
-            {% endif %}
+            <strong class="emergency-button-number">{{ contact.display }}</strong>{% if contact.description %} <span class="emergency-button-desc">— {{ contact.description }}</span>{% endif %}
           </a>
           {% else %}
           <span class="emergency-note">{{ contact.display }}{% if contact.description %} — {{ contact.description }}{% endif %}</span>
