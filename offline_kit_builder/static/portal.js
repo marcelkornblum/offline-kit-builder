@@ -60,7 +60,8 @@
       clearButton.hidden = rawQuery.length === 0;
     }
     if (statusEl) {
-      statusEl.textContent = `Showing ${visibleCount} of ${cards.length}`;
+      statusEl.hidden = rawQuery.length === 0;
+      statusEl.textContent = rawQuery.length === 0 ? "" : `Showing ${visibleCount} of ${cards.length}`;
     }
     if (emptyStateEl) {
       emptyStateEl.hidden = visibleCount > 0;

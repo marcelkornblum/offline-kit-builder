@@ -201,18 +201,20 @@
   .numbers-toggle {
     display: inline-flex;
     align-items: center;
-    gap: 0.3rem;
-    min-height: 2.5rem;
-    padding: 0.35rem 0.85rem;
+    justify-content: center;
+    width: 2.35rem;
+    height: 2.35rem;
+    padding: 0;
     border-radius: 999px;
-    font-size: 0.95rem;
-    font-weight: 700;
+    font-size: 1.25rem;
+    line-height: 1;
+    font-weight: 800;
     color: #ffffff;
     background-color: var(--header-surface);
     border: 1.5px solid #93c5fd;
     cursor: pointer;
     list-style: none;
-    white-space: nowrap;
+    flex-shrink: 0;
 
     &::-webkit-details-marker {
       display: none;
@@ -220,7 +222,6 @@
 
     &::after {
       content: "+";
-      font-weight: 800;
     }
 
     &:hover,
@@ -238,10 +239,10 @@
   .number-pill {
     display: inline-flex;
     align-items: center;
-    min-height: 2.5rem;
-    padding: 0.35rem 0.85rem;
+    min-height: 2.35rem;
+    padding: 0.3rem 0.7rem;
     border-radius: 999px;
-    font-size: 0.95rem;
+    font-size: 0.9rem;
     font-weight: 700;
     text-decoration: none;
     color: #ffffff;

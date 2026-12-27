@@ -35,7 +35,7 @@
         {% endif %}
         {% if extra_numbers %}
         <details class="numbers-accordion">
-          <summary class="numbers-toggle">More numbers</summary>
+          <summary class="numbers-toggle" aria-label="More emergency numbers" title="More emergency numbers"></summary>
           <div class="numbers-expanded">
             {% for item in extra_numbers %}
             <a class="number-pill" data-urgency="{{ item.urgency.value }}" href="tel:{{ item.dial }}">{{ item.label }}</a>
