@@ -144,3 +144,34 @@ def test_build_site_preserves_nested_lists_with_two_or_three_space_indents(
     assert "<li>Option A</li>" in html_text
     assert "<li>Sub-item with 2 spaces</li>" in html_text
     assert "<li>Second step with options:</li>" not in html_text
+
+
+def test_five_digit_sms_short_code_renders_intact_sms_link(
+    tmp_path: Path,
+    build_config_factory: Callable[..., BuildConfig],
+) -> None:
+    source_dir = tmp_path / "sms"
+    source_dir.mkdir()
+    (source_dir / "crisis.md").write_text(
+        """---
+title: "Crisis Support"
+category: "Medical"
+urgency: "standard"
+source_name: "NHS"
+source_url: "https://www.nhs.uk/"
+last_verified: "2026-12-27"
+emergency_numbers:
+  - "85258 — Text SHOUT for free 24/7 crisis text support"
+---
+
+Text SHOUT to **85258** if you cannot speak aloud.
+""",
+        encoding="utf-8",
+    )
+    config = build_config_factory(source_dir=source_dir, mode=SiteMode.CARDS)
+    build_site(config=config)
+
+    html_text = (config.output_dir / "cards" / "crisis.html").read_text(encoding="utf-8")
+    assert 'href="sms:85258"' in html_text
+    assert '<strong class="emergency-button-number">85258</strong>' in html_text
+    assert 'href="tel:852"' not in html_text

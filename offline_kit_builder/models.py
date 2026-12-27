@@ -90,13 +90,14 @@ class HeaderNumber:
 
 @dataclass(frozen=True)
 class EmergencyContact:
-    """Structured phone contact rendered as a clickable tel: link."""
+    """Structured phone or SMS contact rendered as a clickable link."""
 
     dial: str
     display: str
     description: str
     short_label: str = ""
     urgency: Urgency = Urgency.STANDARD
+    scheme: str = "tel"
 
 
 @dataclass(frozen=True)

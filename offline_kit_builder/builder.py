@@ -31,14 +31,17 @@ from offline_kit_builder.obsidian import preprocess_obsidian_markdown, slugify_n
 _FRONTMATTER_PATTERN = re.compile(r"\A---\s*\n(.*?)\n---\s*(?:\n|\Z)", re.DOTALL)
 _HTML_TAG_PATTERN = re.compile(r"<[^>]+>")
 _WHITESPACE_PATTERN = re.compile(r"\s+")
-_LEADING_PHONE_PATTERN = re.compile(r"^((?:0\d{2,4}[\s\d]{5,10})|(?:\d{3}(?:\s+\d{3})?))(.*)$")
+_LEADING_PHONE_PATTERN = re.compile(
+    r"^((?:0\d{2,4}[\s\d]{4,10})|(?:\d{3}\s+\d{3})|(?:\d{5})|(?:\d{3}))(.*)$"
+)
 _BOLD_UK_PHONE_PATTERN = re.compile(
-    r"(?<!\[)\*\*(999|112|111|105|101|85258|116 123|0\d{3,4}\s+\d{3,4}\s+\d{3,4}|0\d{3}\s+\d{2}\s+\d{2}\s+\d{2})\*\*(?!\]\()"
+    r"(?<!\[)\*\*(999|112|111|105|101|85258|116 123|0800 1111|0\d{3,4}\s+\d{3,4}\s+\d{3,4}|0\d{3}\s+\d{2}\s+\d{2}\s+\d{2})\*\*(?!\]\()"
 )
 
 
 _CRITICAL_DIAL_NUMBERS: frozenset[str] = frozenset({"999", "112", "0800111999"})
 _HIGH_DIAL_NUMBERS: frozenset[str] = frozenset({"111", "03459881188", "03002000100"})
+_SMS_SHORT_CODES: frozenset[str] = frozenset({"85258"})
 
 
 def _classify_dial_urgency(dial_digits: str) -> Urgency:
@@ -88,14 +91,16 @@ def parse_emergency_contact(raw_entry: str) -> EmergencyContact:
         description=full_description,
         short_label=_build_short_label(description=full_description),
         urgency=_classify_dial_urgency(dial_digits=dial_digits),
+        scheme="sms" if dial_digits in _SMS_SHORT_CODES else "tel",
     )
 
 
 def _replace_bold_phone_match(match: re.Match[str]) -> str:
-    """Wrap a bolded phone number in a Markdown tel: link."""
+    """Wrap a bolded phone or SMS short code in a clickable tel: or sms: link."""
     display_number = match.group(1)
     dial_digits = re.sub(r"\D+", "", display_number)
-    return f"[**{display_number}**](tel:{dial_digits})"
+    scheme = "sms" if dial_digits in _SMS_SHORT_CODES else "tel"
+    return f"[**{display_number}**]({scheme}:{dial_digits})"
 
 
 def linkify_phone_numbers(markdown_text: str) -> str:

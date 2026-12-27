@@ -19,7 +19,7 @@
         {% for contact in document.metadata.emergency_contacts %}
         <li>
           {% if contact.dial %}
-          <a class="emergency-button" data-urgency="{{ contact.urgency.value }}" href="tel:{{ contact.dial }}">
+          <a class="emergency-button" data-urgency="{{ contact.urgency.value }}" href="{{ contact.scheme }}:{{ contact.dial }}">
             <strong class="emergency-button-number">{{ contact.display }}</strong>{% if contact.description %}<span class="emergency-button-desc">{{ contact.description }}</span>{% endif %}
           </a>
           {% else %}
